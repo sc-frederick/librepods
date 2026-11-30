@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens.settings.appearance
 
+import me.kavishdevar.librepods.presentation.components.common.ThemeSegmented
+import me.kavishdevar.librepods.presentation.components.common.DesignTiles
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -94,75 +96,29 @@ fun AppAppearanceSettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            StyledList {
-                styledListItem(
-                    contentText = stringResource(R.string.light),
-                    selected = nightMode == NightTheme.Light,
-                    onClick = { onNightModeChanged(NightTheme.Light) },
-                )
+            DesignTiles(
+                selected = designSystem,
+                onSelect = { system ->
+                    onDesignSystemChanged(system)
+                    onIconStyleChanged(IconStyle.Material)
+                    // Material reads best in Geist; One UI uses the phone's own font
+                    // (SamsungOne on Galaxy phones).
+                    onFontSettingsChanged(
+                        fontSettings.copy(
+                            fontFamilyOption = if (system == DesignSystem.OneUI) FontFamilyOption.SystemDefault else FontFamilyOption.Geist
+                        )
+                    )
+                }
+            )
 
-                styledListItem(
-                    contentText = stringResource(R.string.system),
-                    selected = nightMode == NightTheme.System,
-                    onClick = { onNightModeChanged(NightTheme.System) },
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.dark),
-                    selected = nightMode == NightTheme.Dark,
-                    onClick = { onNightModeChanged(NightTheme.Dark) },
-                )
-            }
-
-            StyledList(
-                title = stringResource(R.string.design_system),
-            ) {
-                styledListItem(
-                    contentText = stringResource(R.string.apple),
-                    selected = designSystem == DesignSystem.Apple,
-                    onClick = {
-                        onDesignSystemChanged(DesignSystem.Apple)
-                        onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.Inter))
-                        onIconStyleChanged(IconStyle.Apple)
-                    },
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.material3e),
-                    selected = designSystem == DesignSystem.Material,
-                    onClick = {
-                        onDesignSystemChanged(DesignSystem.Material)
-                        onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.RobotoFlexExpressive))
-                        onIconStyleChanged(IconStyle.Material)
-                    },
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.one_ui),
-                    selected = designSystem == DesignSystem.OneUI,
-                    onClick = {
-                        onDesignSystemChanged(DesignSystem.OneUI)
-                        // The system font is SamsungOne on Galaxy phones.
-                        onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.SystemDefault))
-                        onIconStyleChanged(IconStyle.Material)
-                    },
-                )
-            }
-
-            StyledList(title = stringResource(R.string.icons)) {
-                styledListItem(
-                    contentText = stringResource(R.string.material_symbols),
-                    selected = iconStyle == IconStyle.Material,
-                    onClick = { onIconStyleChanged(IconStyle.Material) },
-                )
-                styledListItem(
-                    contentText = stringResource(R.string.apple),
-                    selected = iconStyle == IconStyle.Apple,
-                    onClick = { onIconStyleChanged(IconStyle.Apple) },
-                )
-            }
+            ThemeSegmented(selected = nightMode, onSelect = onNightModeChanged)
 
             StyledList(title = stringResource(R.string.font)) {
+                styledListItem(
+                    contentText = stringResource(R.string.geist),
+                    selected = fontSettings.fontFamilyOption == FontFamilyOption.Geist,
+                    onClick = { onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.Geist)) },
+                )
                 styledListItem(
                     contentText = stringResource(R.string.system),
                     selected = fontSettings.fontFamilyOption == FontFamilyOption.SystemDefault,
@@ -170,12 +126,7 @@ fun AppAppearanceSettingsScreen(
                 )
                 styledListItem(
                     contentText = stringResource(R.string.roboto_flex),
-                    selected = fontSettings.fontFamilyOption == FontFamilyOption.RobotoFlex,
-                    onClick = { onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.RobotoFlex)) },
-                )
-                styledListItem(
-                    contentText = stringResource(R.string.roboto_flex_expressive),
-                    selected = fontSettings.fontFamilyOption == FontFamilyOption.RobotoFlexExpressive,
+                    selected = fontSettings.fontFamilyOption == FontFamilyOption.RobotoFlex || fontSettings.fontFamilyOption == FontFamilyOption.RobotoFlexExpressive,
                     onClick = { onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.RobotoFlexExpressive)) },
                 )
                 styledListItem(

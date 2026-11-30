@@ -1,5 +1,21 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
+import me.kavishdevar.librepods.presentation.components.common.ListeningModeOption
+import me.kavishdevar.librepods.presentation.components.common.ListeningModeChips
+import me.kavishdevar.librepods.presentation.components.common.BatteryRings
+import me.kavishdevar.librepods.presentation.components.common.BatteryRing
+import me.kavishdevar.librepods.core.devices.DeviceComponent
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.Battery
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -113,8 +129,9 @@ fun DeviceListScreen(
         )
     }
 
+    val singleName = devices.values.singleOrNull()?.metadata?.collectAsState()?.value?.name
     StyledScaffold(
-        title = stringResource(R.string.app_name),
+        title = singleName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name),
         navigateBack = null,
         actionButtons = listOf(
             { hazeInput ->
@@ -148,429 +165,108 @@ fun DeviceListScreen(
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(32.dp)
         ) {
-            Spacer(modifier = Modifier.height(topPadding))
+            // The column puts 32dp between items; the rings sit closer to the title than that.
+            Spacer(modifier = Modifier.height((topPadding - 24.dp).coerceAtLeast(0.dp)))
 
             devices.forEach { (macAddress, device) ->
                 val connectionState by device.connectionState.collectAsState()
                 val deviceState by device.state.collectAsState()
                 val deviceMetadata by device.metadata.collectAsState()
 
-                fun ConnectionState.shape() =
-                    if (design.system == DesignSystem.Apple) {
-                        squirclePolygon
-                    } else {
-                        when (this) {
-                            ConnectionState.DISCONNECTED -> MaterialShapes.Circle.normalized()
-                            ConnectionState.CONNECTING -> MaterialShapes.SoftBurst.normalized()
-                            ConnectionState.CONNECTED -> MaterialShapes.SoftBurst.normalized()
-                            ConnectionState.DISCONNECTING -> MaterialShapes.Cookie4Sided.normalized()
-                            ConnectionState.AVAILABLE -> MaterialShapes.Cookie12Sided.normalized()
-                        }
-                    }
+                val appleState = deviceState as? AppleState ?: return@forEach
+                val appleMetadata = deviceMetadata as AppleMetadata
+                val spec = AirPodsSpecs.getSpec(appleMetadata.model)
+                val connected = connectionState == ConnectionState.CONNECTED
 
-                val connectingShapes = remember {
-                    if (design.system == DesignSystem.Apple) {
-                        listOf(squirclePolygon)
-                    } else {
-                        listOf(
-                            MaterialShapes.Cookie4Sided.normalized(),
-                            MaterialShapes.SoftBurst.normalized(),
-                            MaterialShapes.Cookie9Sided.normalized(),
-                            MaterialShapes.Pentagon.normalized(),
-                            MaterialShapes.Pill.normalized(),
-                            MaterialShapes.Sunny.normalized(),
-                            MaterialShapes.Cookie4Sided.normalized(),
-                            MaterialShapes.Oval.normalized(),
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (devices.size > 1) {
+                        Text(
+                            text = appleMetadata.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
-                }
 
-                val connectingMorphs = remember {
-                    buildList {
-                        connectingShapes.zipWithNext { a, b ->
-                            add(Morph(a, b))
-                        }
-                        add(Morph(connectingShapes.last(), connectingShapes.first()))
-                    }
-                }
-
-                var previousState by remember { mutableStateOf(connectionState) }
-
-                var pressed by remember { mutableStateOf(false) }
-
-                val touchMorph = remember {
-                    Morph(
-                        if (connectionState == ConnectionState.CONNECTED) MaterialShapes.SoftBurst.normalized() else MaterialShapes.Circle.normalized(),
-                        MaterialShapes.Cookie4Sided.normalized()
-                    )
-                }
-
-                val touchProgress = remember { Animatable(0f) }
-
-                LaunchedEffect(pressed) {
-                    if (design.system == DesignSystem.Material) {
-                        touchProgress.animateTo(
-                            targetValue = if (pressed) 1f else 0f,
-                            animationSpec = spring(
-                                dampingRatio = 0.6f,
-                                stiffness = 200f,
-                                visibilityThreshold = 0.1f
-                            )
+                    val rings = batteryRings(spec.components.map { it.type }, appleState.battery, connected)
+                    if (design.system == DesignSystem.OneUI) {
+                        BatteryRings(
+                            rings,
+                            modifier = Modifier
+                                .background(LocalSurfaces.current.card, RoundedCornerShape(26.dp))
+                                .padding(vertical = 16.dp)
                         )
-                    }
-                }
-
-                var currentMorphIndex by remember { mutableIntStateOf(0) }
-                var morphRotationTarget by remember { mutableFloatStateOf(90f) }
-
-                val morphProgress = remember { Animatable(0f) }
-                val globalRotation = remember { Animatable(0f) }
-
-                LaunchedEffect(connectionState) {
-                    if (connectionState == ConnectionState.CONNECTING) {
-                        pressed = false
-                        currentMorphIndex = 0
-                        morphRotationTarget = 90f
-
-                        morphProgress.stop()
-                        morphProgress.snapTo(0f)
-
-                        globalRotation.stop()
-                        globalRotation.snapTo(0f)
-
-                        coroutineScope {
-                            launch {
-                                while (isActive) {
-                                    val deferred = async {
-                                        morphProgress.animateTo(
-                                            1f,
-                                            spring(
-                                                dampingRatio = 0.6f,
-                                                stiffness = 200f,
-                                                visibilityThreshold = 0.1f
-                                            )
-                                        )
-
-                                        currentMorphIndex =
-                                            (currentMorphIndex + 1) % connectingMorphs.size
-
-                                        morphProgress.snapTo(0f)
-
-                                        morphRotationTarget =
-                                            (morphRotationTarget + 90f) % 360f
-                                    }
-
-                                    delay(650.milliseconds)
-                                    deferred.await()
-                                }
-                            }
-
-                            launch {
-                                globalRotation.animateTo(
-                                    targetValue = 360f,
-                                    animationSpec = infiniteRepeatable(
-                                        tween(4666, easing = LinearEasing),
-                                        repeatMode = RepeatMode.Restart
-                                    )
-                                )
-                            }
-                        }
                     } else {
-                        globalRotation.stop()
-                        morphProgress.stop()
-
-                        morphProgress.snapTo(0f)
-
-                        morphProgress.animateTo(
-                            1f,
-                            spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        )
-
-                        previousState = connectionState
+                        BatteryRings(rings, modifier = Modifier.padding(vertical = 8.dp))
                     }
-                }
 
-                val morph = remember(
-                    connectionState,
-                    previousState,
-                    currentMorphIndex
-                ) {
-                    if (connectionState == ConnectionState.CONNECTING) {
-                        connectingMorphs[currentMorphIndex]
-                    } else {
-                        Morph(previousState.shape(), connectionState.shape())
-                    }
-                }
-
-                val iconBackgroundColor by animateColorAsState(
-                    targetValue = when (connectionState) {
-                        ConnectionState.CONNECTING,
-                        ConnectionState.DISCONNECTING,
-                        ConnectionState.DISCONNECTED -> MaterialTheme.colorScheme.surfaceDim
-                        ConnectionState.AVAILABLE -> MaterialTheme.colorScheme.secondaryContainer
-                        ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primaryContainer
-                    },
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "iconBackgroundColor"
-                )
-
-                val iconColor by animateColorAsState(
-                    targetValue = when (connectionState) {
-                        ConnectionState.CONNECTING,
-                        ConnectionState.DISCONNECTING,
-                        ConnectionState.DISCONNECTED -> contentColorFor(
-                            MaterialTheme.colorScheme.surfaceDim
-                        )
-                        ConnectionState.AVAILABLE -> MaterialTheme.colorScheme.onSecondaryContainer
-                        ConnectionState.CONNECTED -> MaterialTheme.colorScheme.onPrimaryContainer
-                    },
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "iconColor"
-                )
-
-                val path = remember { Path() }
-                val matrix = remember { Matrix() }
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StyledListItem(
-                        onClick = if (connectionState == ConnectionState.CONNECTED) {
-                            { navigateToDevice(macAddress) }
-                        } else null,
-                        content = {
+                    if (!connected) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp)
+                        ) {
                             Text(
-                                text = deviceMetadata.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = stringResource(
+                                    if (connectionState == ConnectionState.CONNECTING) R.string.connecting else R.string.not_connected
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
                             )
-                        },
-                        leadingContent = {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .pointerInput(Unit) {
-                                        detectTapGestures(
-                                            onPress = {
-                                                pressed = true
-                                                tryAwaitRelease()
-                                                pressed = false
-                                            },
-                                            onTap = {
-                                                CoroutineScope(Dispatchers.IO).launch {
-                                                    when (connectionState) {
-                                                        ConnectionState.CONNECTED -> device.disconnect()
-                                                        ConnectionState.AVAILABLE -> device.connect()
-                                                        else -> {}
-                                                    }
-                                                }
-                                            }
-                                        )
-                                    }
-                                    .drawBehind {
-                                        val activeMorph: Morph
-                                        val activeProgress: Float
-
-                                        if (connectionState != ConnectionState.CONNECTING && touchProgress.value > 0f) {
-                                            activeMorph = touchMorph
-                                            activeProgress = touchProgress.value
-                                        } else {
-                                            activeMorph = morph
-                                            activeProgress = morphProgress.value
-                                        }
-
-                                        val shapePath = activeMorph.toPath(
-                                            progress = activeProgress,
-                                            path = path
-                                        )
-
-                                        val bounds = shapePath.getBounds()
-
-                                        val scale = min(
-                                            size.width / bounds.width,
-                                            size.height / bounds.height
-                                        ) * 0.9f
-
-                                        matrix.reset()
-                                        matrix.scale(scale, scale)
-
-                                        shapePath.transform(matrix)
-
-                                        shapePath.translate(
-                                            size.center - shapePath.getBounds().center
-                                        )
-
-                                        val rotation = if (design.system == DesignSystem.Apple) {
-                                            45f
-                                        } else {
-                                            if (connectionState == ConnectionState.CONNECTING) {
-                                                morphProgress.value * 90f +
-                                                    morphRotationTarget +
-                                                    globalRotation.value
-                                            } else {
-                                                0f
-                                            }
-                                        }
-
-                                        rotate(rotation) {
-                                            drawPath(
-                                                path = shapePath,
-                                                color = iconBackgroundColor
-                                            )
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = LocalIcons.current.fromName(deviceMetadata.iconName)
-                                        ?: LocalIcons.current.Headphones,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(32.dp),
-                                    tint = iconColor
-                                )
-                            }
-                        },
-                        supportingContent = {
-                            when (connectionState) {
-                                ConnectionState.CONNECTING -> {
-                                    Text(
-                                        text = stringResource(R.string.connecting),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                ConnectionState.DISCONNECTING,
-                                ConnectionState.DISCONNECTED,
-                                ConnectionState.AVAILABLE,
-                                ConnectionState.CONNECTED -> {
-                                    when (deviceState) {
-                                        is AppleState -> {
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                val deviceState = deviceState as AppleState
-                                                val deviceMetadata = deviceMetadata as AppleMetadata
-
-                                                if (deviceState.battery.isNotEmpty()) {
-
-                                                    val batteryRichText =
-                                                        createAirPodsBatteryRichText(
-                                                            battery = deviceState.battery,
-                                                            airPodsSpec = AirPodsSpecs.getSpec(
-                                                                deviceMetadata.model
-                                                            )
-                                                        )
-
-                                                    Text(
-                                                        text = batteryRichText.text,
-                                                        inlineContent = batteryRichText.inlineContent,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        text = stringResource(R.string.not_connected),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
+                            if (connectionState == ConnectionState.AVAILABLE || connectionState == ConnectionState.DISCONNECTED) {
+                                Button(onClick = { CoroutineScope(Dispatchers.IO).launch { device.connect() } }) {
+                                    Icon(LocalIcons.current.Bluetooth, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.connect))
                                 }
                             }
-                        },
-                        orientation = StyledListItemOrientation.Vertical
-                    )
+                        }
+                    }
 
-                    if (connectionState == ConnectionState.CONNECTED) {
-                        when (deviceState) {
-                            is AppleState -> {
-                                val deviceState = deviceState as AppleState
-                                val deviceMetadata = deviceMetadata as AppleMetadata
-
-                                val listeningModeCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.LISTENING_MODE)
-                                val conversationAwarenessCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
-                                val hrmCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.HRM)
-
-                                if (conversationAwarenessCapability || hrmCapability) {
-                                    StyledList {
-                                        if (listeningModeCapability) {
-                                            styledListItem(
-                                                content = {
-                                                    NoiseControlSettings(
-                                                        modifier = if (design.system == DesignSystem.Apple) Modifier.padding(vertical = 8.dp).height(64.dp) else Modifier.padding(vertical = 8.dp),
-                                                        showTitle = false,
-                                                        showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
-                                                        noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0)?.toInt() ?: 2,
-                                                        onNoiseControlModeChanged = { newMode ->
-                                                            CoroutineScope(Dispatchers.IO).launch {
-                                                                (device as AppleDevice).setControlCommand(
-                                                                    ControlCommandIdentifier.LISTENING_MODE,
-                                                                    newMode.toByte()
-                                                                )
-                                                            }
-                                                        },
-                                                        adaptiveStrength = deviceState.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.get(0)?.toInt() ?: 50,
-                                                        onAdaptiveStrengthChanged = {
-                                                            CoroutineScope(Dispatchers.IO).launch {
-                                                                (device as AppleDevice).setControlCommand(
-                                                                    ControlCommandIdentifier.AUTO_ANC_STRENGTH,
-                                                                    it
-                                                                )
-                                                            }
-                                                        },
-                                                        // Icons alone don't say which mode is which; Apple's slider
-                                                        // stays compact.
-                                                        showLabels = design.system != DesignSystem.Apple
-                                                    )
-                                                }
-                                            )
-                                        }
-                                        if (conversationAwarenessCapability) {
-                                            styledToggle(
-                                                label = stringResource(R.string.conversation_awareness),
-                                                checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.get(
-                                                    0
-                                                ) == 1.toByte(),
-                                                onCheckedChange = { newMode: Boolean ->
-                                                    CoroutineScope(
-                                                        Dispatchers.IO
-                                                    ).launch {
-                                                        (device as AppleDevice).setControlCommand(
-                                                            ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG,
-                                                            newMode
-                                                        )
-                                                    }
-                                                },
-                                                enabled = isPremium
-                                            )
-                                        }
-
-                                        if (hrmCapability) {
-                                            styledListItem(
-                                                contentText = stringResource(R.string.heart_rate),
-                                                supportingText = deviceState.currentHeartRate?.let { "${it.bpm} bpm" },
-                                                onClick = {
-                                                    navigateToHeartRateScreen(
-                                                        macAddress
-                                                    )
-                                                },
-                                            )
-                                        }
-                                    }
+                    if (connected && spec.baseCapabilities.contains(BaseCapability.LISTENING_MODE)) {
+                        ListeningModeChips(
+                            options = listeningModes(
+                                showOff = appleState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
+                                adaptive = spec.baseCapabilities.contains(BaseCapability.ADAPTIVE_AUDIO)
+                            ),
+                            selected = appleState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 2,
+                            onSelect = { mode ->
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    (device as AppleDevice).setControlCommand(ControlCommandIdentifier.LISTENING_MODE, mode.toByte())
                                 }
                             }
+                        )
+                    }
+
+                    val conversationAwareness = spec.baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
+                    val hrm = spec.baseCapabilities.contains(BaseCapability.HRM)
+                    StyledList {
+                        if (connected && conversationAwareness) {
+                            styledToggle(
+                                label = stringResource(R.string.conversation_awareness),
+                                checked = appleState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.getOrNull(0) == 1.toByte(),
+                                onCheckedChange = { enabled: Boolean ->
+                                    CoroutineScope(Dispatchers.IO).launch {
+                                        (device as AppleDevice).setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, enabled)
+                                    }
+                                },
+                                enabled = isPremium
+                            )
+                        }
+                        if (connected && hrm) {
+                            styledListItem(
+                                contentText = stringResource(R.string.heart_rate),
+                                supportingText = appleState.currentHeartRate?.let { "${it.bpm} bpm" },
+                                onClick = { navigateToHeartRateScreen(macAddress) },
+                            )
+                        }
+                        if (connected) {
+                            styledListItem(
+                                contentText = stringResource(R.string.airpods_settings),
+                                onClick = { navigateToDevice(macAddress) },
+                            )
                         }
                     }
                 }
@@ -579,4 +275,31 @@ fun DeviceListScreen(
             Spacer(modifier = Modifier.padding(top = bottomPadding))
         }
     }
+}
+
+
+private fun batteryRings(
+    components: List<DeviceComponent>,
+    battery: Set<Battery>,
+    connected: Boolean,
+): List<BatteryRing> {
+    fun of(type: BatteryComponent) = battery.firstOrNull { it.component == type }
+        ?.takeIf { connected && it.status != BatteryStatus.DISCONNECTED && it.level in 0..100 }
+    val parts = components.ifEmpty { listOf(DeviceComponent.LEFT, DeviceComponent.RIGHT, DeviceComponent.CASE) }
+    return parts.map { part ->
+        when (part) {
+            DeviceComponent.LEFT -> of(BatteryComponent.LEFT).let { BatteryRing(R.string.left, it?.level, it?.status == BatteryStatus.CHARGING) }
+            DeviceComponent.RIGHT -> of(BatteryComponent.RIGHT).let { BatteryRing(R.string.right, it?.level, it?.status == BatteryStatus.CHARGING) }
+            DeviceComponent.CASE -> of(BatteryComponent.CASE).let { BatteryRing(R.string.case_label, it?.level, it?.status == BatteryStatus.CHARGING, caseShaped = true) }
+            DeviceComponent.HEADSET -> of(BatteryComponent.HEADSET).let { BatteryRing(R.string.airpods_headset, it?.level, it?.status == BatteryStatus.CHARGING) }
+        }
+    }
+}
+
+// Listening mode values as the AirPods report them (NoiseControlMode.ordinal + 1).
+private fun listeningModes(showOff: Boolean, adaptive: Boolean) = buildList {
+    if (showOff) add(ListeningModeOption(1, R.string.off, R.drawable.ic_listening_off))
+    add(ListeningModeOption(3, R.string.transparency, R.drawable.ic_transparency))
+    if (adaptive) add(ListeningModeOption(4, R.string.adaptive, R.drawable.ic_adaptive))
+    add(ListeningModeOption(2, R.string.noise_cancellation, R.drawable.ic_noise_cancellation))
 }
