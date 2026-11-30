@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -195,8 +196,11 @@ private fun <T : Any> SwipeBackSceneContent(
         }
     }
 
+    val inTransition = remember(animatedOffset) { { animatedOffset.value != 0f } }
+
     CompositionLocalProvider(
-        LocalTransitionProgress provides transitionProgress
+        LocalTransitionProgress provides transitionProgress,
+        LocalScreenInTransition provides inTransition
     ) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
@@ -208,6 +212,11 @@ private fun <T : Any> SwipeBackSceneContent(
                         .graphicsLayer {
                             val progress = (animatedOffset.value / screenWidthPx).coerceIn(0f, 1f)
                             translationX = -(screenWidthPx / 3f) * (1f - progress)
+                        }
+                        // The screen on top covers this one completely until it starts to
+                        // slide, so don't pay to draw both on every frame.
+                        .drawWithContent {
+                            if (animatedOffset.value != 0f) drawContent()
                         }
                 ) {
                     previousEntry?.Content()
