@@ -37,7 +37,7 @@ import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 
 /**
- * Debug builds only: a fake pair of AirPods so every screen can be rendered
+ * Debug and benchmark builds only: a fake pair of AirPods so every screen can be rendered
  * on an emulator or a phone without real hardware. Nothing is sent over
  * Bluetooth because the device is created in the CONNECTED state, which
  * skips AppleDevice.connect().
@@ -50,7 +50,8 @@ object DemoDevice {
     private const val MAC = "02:00:00:DE:40:01"
 
     fun isEnabled(sharedPreferences: SharedPreferences): Boolean =
-        BuildConfig.DEBUG && sharedPreferences.getBoolean(PREF_KEY, false)
+        (BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "benchmark") &&
+            sharedPreferences.getBoolean(PREF_KEY, false)
 
     fun create(context: Context, adapter: BluetoothAdapter): AppleDevice {
         val device = AppleDevice(
