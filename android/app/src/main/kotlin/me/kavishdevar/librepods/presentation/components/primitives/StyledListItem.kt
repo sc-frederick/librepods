@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.Role
 import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -60,8 +61,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -755,7 +758,15 @@ private fun StyledListItemContent(
             val pressedColor = MaterialTheme.colorScheme.surfaceContainerLow
 
             var backgroundColor by remember(surfaceColor) { mutableStateOf(surfaceColor) }
-            val animatedBackgroundColor by animateColorAsState(targetValue = backgroundColor, animationSpec = tween(durationMillis = 500))
+            // Show the press at once and let go quickly: a slow fade makes a tap feel late.
+            // Read in the draw phase so the row doesn't recompose on every frame of the fade.
+            val animatedBackgroundColor = animateColorAsState(
+                targetValue = backgroundColor,
+                animationSpec = tween(
+                    durationMillis = if (backgroundColor == pressedColor) 60 else 200,
+                    easing = LinearOutSlowInEasing
+                )
+            )
 
             val oneUI = design.system == DesignSystem.OneUI
 
@@ -803,11 +814,7 @@ private fun StyledListItemContent(
             val leadingContentWidth = remember { mutableStateOf(0.dp) }
             val trailingContentWidth = remember { mutableStateOf(0.dp) }
 
-            Column (
-                modifier = Modifier
-                    .background(
-                        animatedBackgroundColor,
-                        when {
+            val rowShape = when {
                             (index == 0 && count == 1) -> {
                                 RoundedCornerShape(28.dp)
                             }
@@ -834,7 +841,13 @@ private fun StyledListItemContent(
                                 RectangleShape
                             }
                         }
-                    )
+
+            Column (
+                modifier = Modifier
+                    .drawWithCache {
+                        val outline = rowShape.createOutline(size, layoutDirection, this)
+                        onDrawBehind { drawOutline(outline, animatedBackgroundColor.value) }
+                    }
                     .then(
                         // The tap handling below is raw pointer input, which TalkBack and
                         // switch access can't see. Describe the row so they can use it.

@@ -64,7 +64,8 @@ fun OneUISwitch(
 
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = 600f),
+        // A tap, not a drag: settle without overshoot.
+        animationSpec = spring(dampingRatio = 1f, stiffness = 700f),
         label = "oneui-switch",
     )
     val trackColor by animateColorAsState(if (checked) accent else offTrack, label = "oneui-switch-track")
