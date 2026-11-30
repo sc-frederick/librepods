@@ -208,6 +208,8 @@ dependencies {
 //    compileOnly(files("../../../framework-classes.jar"))
     implementation(libs.androidx.healthconnect.client)
     implementation(libs.materialKolor.material3)
+    // Installs the baseline profile (src/main/baseline-prof.txt) on sideloaded builds.
+    implementation(libs.androidx.profileinstaller)
 }
 
 aboutLibraries {
