@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.R
+import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import android.annotation.SuppressLint
 import android.graphics.RenderEffect
@@ -159,21 +161,10 @@ fun StyledScaffold(
                                 if (navigateBack != null) {
                                     Row {
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        FilledTonalIconButton(
-                                            onClick = navigateBack,
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .size(
-                                                    IconButtonDefaults.mediumContainerSize(
-                                                        IconButtonDefaults.IconButtonWidthOption.Narrow
-                                                    )
-                                                ),
-                                            shape = IconButtonDefaults.mediumRoundShape
-                                        ) {
+                                        FilledTonalIconButton(onClick = navigateBack) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowBack,
-                                                contentDescription = "",
-                                                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                                                contentDescription = stringResource(R.string.back),
                                             )
                                         }
                                     }

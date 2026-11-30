@@ -18,6 +18,12 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.Role
 import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -828,6 +834,19 @@ private fun StyledListItemContent(
                                 RectangleShape
                             }
                         }
+                    )
+                    .then(
+                        // The tap handling below is raw pointer input, which TalkBack and
+                        // switch access can't see. Describe the row so they can use it.
+                        if (onClick != null) Modifier.semantics(mergeDescendants = true) {
+                            role = if (selected != null) Role.RadioButton else Role.Button
+                            if (selected != null) this.selected = selected
+                            if (!enabled) disabled()
+                            onClick {
+                                if (enabled) onClick()
+                                enabled
+                            }
+                        } else Modifier
                     )
                     .pointerInput(Unit) {
                         if (onClick != null) {

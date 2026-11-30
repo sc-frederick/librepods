@@ -119,17 +119,11 @@ fun DeviceListScreen(
         actionButtons = listOf(
             { hazeInput ->
                 if (design.system == DesignSystem.Material) {
-                    FilledTonalIconButton(
-                        onClick = navigateToAppSettings,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform)),
-
-                        ) {
+                    // Standard top app bar size; the medium (56dp) button dwarfed the title.
+                    FilledTonalIconButton(onClick = navigateToAppSettings) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
-                            contentDescription = "settings",
-                            modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                            contentDescription = stringResource(R.string.settings),
                         )
                     }
                 } else {
@@ -139,7 +133,7 @@ fun DeviceListScreen(
                     ) {
                         Icon(
                             imageVector = LocalIcons.current.Settings,
-                            contentDescription = "Settings",
+                            contentDescription = stringResource(R.string.settings),
                             tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
                         )
