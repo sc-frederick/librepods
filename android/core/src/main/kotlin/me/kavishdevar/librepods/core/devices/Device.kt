@@ -11,6 +11,8 @@ import android.content.Context.RECEIVER_EXPORTED
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +22,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.createBluetoothSocket
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
     private val TAG: String
@@ -269,10 +274,16 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
         }, BluetoothProfile.HEADSET)
     }
 
+    /**
+     * Calls [onConnected] once A2DP connects to this device. Gives up after [timeout]: an armed
+     * receiver that never fires would otherwise start playback on some later, unrelated reconnect.
+     */
     fun waitForA2dpConnection(
         context: Context,
+        timeout: Duration = 15.seconds,
         onConnected: () -> Unit
     ): BroadcastReceiver {
+        val finished = AtomicBoolean(false)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val state = intent.getIntExtra(
@@ -291,7 +302,8 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
                 if (
                     state == BluetoothProfile.STATE_CONNECTED &&
                     previousState != BluetoothProfile.STATE_CONNECTED &&
-                    device?.address == macAddress.value
+                    device?.address == macAddress.value &&
+                    finished.compareAndSet(false, true)
                 ) {
                     context.unregisterReceiver(this)
                     onConnected()
@@ -304,6 +316,17 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
             IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED),
             RECEIVER_EXPORTED
         )
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (finished.compareAndSet(false, true)) {
+                Log.d(TAG, "A2DP did not connect within $timeout, no longer waiting")
+                try {
+                    context.unregisterReceiver(receiver)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "A2DP receiver was already unregistered: ${e.message}")
+                }
+            }
+        }, timeout.inWholeMilliseconds)
 
         return receiver
     }
