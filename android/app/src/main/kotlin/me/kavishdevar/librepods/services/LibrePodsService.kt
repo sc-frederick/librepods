@@ -23,6 +23,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.os.ext.SdkExtensions
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -272,6 +273,15 @@ class LibrePodsService: Service() {
 
         loadDevices()
 
+        bleManager.setScreenOn(getSystemService(PowerManager::class.java).isInteractive)
+        registerReceiver(
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+            RECEIVER_NOT_EXPORTED
+        )
         bleManager.start()
 
         MediaController.initialize(
@@ -341,6 +351,7 @@ class LibrePodsService: Service() {
 
     override fun onDestroy() {
         unregisterBluetoothReceivers()
+        unregisterReceiver(screenReceiver)
         bleManager.stop()
         serviceCoroutineScope.cancel("Service stopped")
         super.onDestroy()
@@ -463,6 +474,16 @@ class LibrePodsService: Service() {
 
                     BluetoothDevice.ACTION_UUID -> onDeviceConnected(bluetoothDevice)
                 }
+            }
+        }
+    }
+
+    // The BLE scan only needs to be fast while someone can see the result.
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_ON -> bleManager.setScreenOn(true)
+                Intent.ACTION_SCREEN_OFF -> bleManager.setScreenOn(false)
             }
         }
     }
