@@ -414,6 +414,9 @@ class LibrePodsService: Service() {
         Log.i(TAG, "Device disconnected: $mac")
         val device = devices.value[mac]?: return
         device.disconnect()
+        // Playback we paused for ear detection belongs to this session; don't resume it when the
+        // AirPods connect again later.
+        MediaController.iPausedTheMedia = false
         updateDeviceNotification(device = device)
     }
 
