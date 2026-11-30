@@ -11,10 +11,14 @@ import kotlin.uuid.Uuid
 class RecordingRepository(
     context: Context
 ) {
-    private val recordingsDir = context.getExternalFilesDir(Environment.DIRECTORY_RECORDINGS)?: File(
-        context.getExternalFilesDir(null),
-        "Recordings"
-    )
+    // Lazy: getExternalFilesDir touches the disk, and this repository is created on the
+    // main thread while the first device screen composes.
+    private val recordingsDir by lazy {
+        context.getExternalFilesDir(Environment.DIRECTORY_RECORDINGS) ?: File(
+            context.getExternalFilesDir(null),
+            "Recordings"
+        )
+    }
 
     fun createRecording(): Recording {
         val now = Clock.System.now()

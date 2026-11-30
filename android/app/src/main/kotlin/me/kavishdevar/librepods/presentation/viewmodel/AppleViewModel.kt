@@ -20,6 +20,8 @@ package me.kavishdevar.librepods.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -139,7 +141,11 @@ class AppleViewModel(
         )
     )
 
-    fun disconnect() = device.disconnect()
+    // Closing the socket and dropping the link block; keep them off the main thread. Not
+    // viewModelScope: the screen is popped, and this model cleared, as the device disconnects.
+    fun disconnect() {
+        CoroutineScope(Dispatchers.IO).launch { device.disconnect() }
+    }
     fun recordings(): List<Recording> = recordingRepository.recordings()
 
     fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean =

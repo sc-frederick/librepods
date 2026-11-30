@@ -100,6 +100,15 @@ class LibrePodsService: Service() {
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
+    // Opening and closing the AACP socket blocks, sometimes for seconds, and the triggers
+    // (Bluetooth broadcasts, the proximity card, telephony callbacks) arrive on the main
+    // thread. One lane keeps connects and disconnects in the order they were requested.
+    private val connectionDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    private fun connectInBackground(device: Device<*, *, *>) {
+        serviceCoroutineScope.launch(connectionDispatcher) { device.connect() }
+    }
+
     val irkMap = mutableMapOf<MacAddress, ByteArray>()
     val encKeyMap = mutableMapOf<MacAddress, ByteArray>()
 
@@ -263,7 +272,7 @@ class LibrePodsService: Service() {
                     TAG,
                     "Connecting to ${device.macAddress.toRedactedString()} (state state: $accessoryState) for $trigger"
                 )
-                device.connect()
+                connectInBackground(device)
                 break
             }
         }
@@ -310,7 +319,7 @@ class LibrePodsService: Service() {
                 LibrePodsIntents.ACTION_CONNECT -> {
                     val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { MacAddress(it) }
                     val device = devices.value[macAddress]
-                    device?.connect()
+                    device?.let(::connectInBackground)
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
                     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
@@ -405,24 +414,32 @@ class LibrePodsService: Service() {
             }
         }
 
-        device.connect()
+        serviceCoroutineScope.launch(connectionDispatcher) {
+            // ACL_CONNECTED and UUID can both arrive for one connection; the second request
+            // waits in the lane and finds the device connected.
+            if (device.connectionState.value != ConnectionState.CONNECTED) {
+                device.connect()
+            }
 
-        Log.i(
-            TAG,
-            "Device connected: ${device.macAddress.toRedactedString()} (${device.javaClass.simpleName})"
-        )
+            Log.i(
+                TAG,
+                "Device connected: ${device.macAddress.toRedactedString()} (${device.javaClass.simpleName})"
+            )
 
-        _devices.update { it + (device.macAddress to device) }
+            _devices.update { it + (device.macAddress to device) }
+        }
     }
 
     private fun onDeviceDisconnected(mac: MacAddress) {
         Log.i(TAG, "Device disconnected: $mac")
         val device = devices.value[mac]?: return
-        device.disconnect()
-        // Playback we paused for ear detection belongs to this session; don't resume it when the
-        // AirPods connect again later.
-        MediaController.iPausedTheMedia = false
-        updateDeviceNotification(device = device)
+        serviceCoroutineScope.launch(connectionDispatcher) {
+            device.disconnect()
+            // Playback we paused for ear detection belongs to this session; don't resume it when the
+            // AirPods connect again later.
+            MediaController.iPausedTheMedia = false
+            updateDeviceNotification(device = device)
+        }
     }
 
     private fun loadDevices() {
@@ -524,14 +541,17 @@ class LibrePodsService: Service() {
         val isConnectedMethod = BluetoothDevice::class.java.getMethod("isConnected")
         isConnectedMethod.isAccessible = true
 
+        var connectNow = false
+
         val device = when {
             bluetoothDevice.uuids?.contains(aacpUuid) == true -> {
                 Log.i(TAG, "Apple device detected: ${bluetoothDevice.address.redactMac()}")
+                connectNow = isConnectedMethod.invoke(bluetoothDevice) as Boolean
                 AppleDevice(
                     context = this,
                     bluetoothAdapter = bluetoothAdapter,
                     bluetoothDevice = bluetoothDevice,
-                    currentState = if (isConnectedMethod.invoke(bluetoothDevice) as Boolean) ConnectionState.AVAILABLE else ConnectionState.DISCONNECTED
+                    currentState = if (connectNow) ConnectionState.AVAILABLE else ConnectionState.DISCONNECTED
                 )
             }
 
@@ -593,6 +613,10 @@ class LibrePodsService: Service() {
             }
         }
 
+        // The AirPods are already linked (app start, or a device seen for the first time):
+        // open AACP now, off the calling thread.
+        if (device != null && connectNow) connectInBackground(device)
+
         if (device != null) observeConnectionState(device)
 
         return device
@@ -616,7 +640,7 @@ class LibrePodsService: Service() {
                                 System.currentTimeMillis() - state.lastDisconnected > 5_000
                             ) {
                                 Log.i(TAG, "device ${device.macAddress.toRedactedString()} is nearby, connecting")
-                                device.connect()
+                                connectInBackground(device)
                             }
                         }
                     }
@@ -691,7 +715,7 @@ class LibrePodsService: Service() {
                                         batteries = state.battery,
                                         spec = AirPodsSpecs.getSpec(device.metadata.value.model),
                                         onConnect = {
-                                            device.connect()
+                                            connectInBackground(device)
                                         },
                                         airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                     )
@@ -702,7 +726,7 @@ class LibrePodsService: Service() {
                                     batteries = state.battery,
                                     spec = AirPodsSpecs.getSpec(device.metadata.value.model),
                                     onConnect = {
-                                        device.connect()
+                                        connectInBackground(device)
                                     },
                                     airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                 )

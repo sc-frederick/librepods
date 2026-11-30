@@ -133,12 +133,18 @@ class AppleDevice(
             )
         }
 
-        if (currentState == ConnectionState.AVAILABLE) {
-            connect()
-        }
+        // No connect() here: the constructor runs on the caller's thread, usually the
+        // main thread, and opening the socket blocks. The owner connects in the background.
     }
 
-    override fun connect(): Boolean {
+    private val connectLock = Any()
+
+    /**
+     * Opens the AACP socket and blocks until it is connected or has failed, which can take
+     * seconds. Call it off the main thread. Calls are serialized, so a second caller waits
+     * and then finds the socket already open.
+     */
+    override fun connect(): Boolean = synchronized(connectLock) {
         _connectionState.update {
             ConnectionState.CONNECTING
         }
@@ -162,7 +168,7 @@ class AppleDevice(
             it + 1
         }
 
-        return success
+        success
     }
 
     override fun disconnect() {

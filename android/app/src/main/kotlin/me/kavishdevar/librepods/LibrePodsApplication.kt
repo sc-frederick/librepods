@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods
 
 import android.app.Application
+import android.os.StrictMode
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -58,6 +59,14 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
+        if (BuildConfig.DEBUG) {
+            // Log main-thread disk, network and slow calls so UI hangs show up in logcat
+            // under the StrictMode tag. Debug builds only.
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build()
+            )
+        }
+
         System.loadLibrary("hiddenapi")
 
         database = Room.databaseBuilder(
