@@ -180,14 +180,14 @@ fun RingGauge(ring: BatteryRing, background: Color, size: Dp = 88.dp) {
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = 6.dp.toPx()
+                val strokePx = 8.dp.toPx()
                 val inset = strokePx / 2
                 val bounds = Rect(Offset(inset, inset), Size(this.size.width - strokePx, this.size.height - strokePx))
                 val shape = if (ring.caseShaped) roundedSquareFromTop(bounds, cornerFraction = 0.32f) else circleFromTop(bounds)
                 if (missing) {
                     drawPath(
                         shape, missingTrack,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 5.dp.toPx())))
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx())))
                     )
                 } else {
                     drawPath(shape, track, style = Stroke(width = strokePx))
