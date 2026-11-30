@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -388,7 +389,7 @@ private fun PitchYawRatePlot() {
     ) {
         Box(
             modifier = Modifier
-                .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                .background(LocalSurfaces.current.page)
                 .padding(horizontal = 16.dp)
                 .padding(
                     top = 4.dp,

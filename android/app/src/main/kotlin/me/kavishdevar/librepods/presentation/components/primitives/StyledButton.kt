@@ -100,7 +100,7 @@ fun StyledButton(
     val design = LocalDesign.current
 
     when (design.system) {
-        DesignSystem.Material -> {
+        DesignSystem.Material, DesignSystem.OneUI -> {
             when (materialButtonStyle) {
                 MaterialButtonStyle.Filled -> {
                     Button(

@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import android.annotation.SuppressLint
 import android.util.Log
 import androidx.compose.foundation.background
@@ -100,13 +101,13 @@ fun TransparencySettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                .background(LocalSurfaces.current.page)
                 .verticalScroll(verticalScrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(topPadding))
-            val backgroundColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+            val backgroundColor = LocalSurfaces.current.page
 
             val enabled = rememberSaveable { mutableStateOf(false) }
             val amplificationSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }

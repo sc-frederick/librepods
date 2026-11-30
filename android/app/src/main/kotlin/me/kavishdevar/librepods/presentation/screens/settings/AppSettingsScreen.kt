@@ -171,13 +171,14 @@ fun AppSettingsScreen(
                 }
             }
 
-            if (state.state.hasConnectedToAACP) {
-                StyledListItem(
-                    contentText = stringResource(R.string.appearance),
-                    onClick = navigateToAppAppearanceScreen
-                )
+            StyledListItem(
+                contentText = stringResource(R.string.appearance),
+                onClick = navigateToAppAppearanceScreen
+            )
 
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (state.state.hasConnectedToAACP) {
 
                 StyledList(title = stringResource(R.string.interaction)) {
                     styledToggle(

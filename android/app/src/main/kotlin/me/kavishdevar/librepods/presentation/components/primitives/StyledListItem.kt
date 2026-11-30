@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -87,8 +88,8 @@ fun StyledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -96,7 +97,7 @@ fun StyledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor // because having just containerColor uses a deprecated overload
         )
     }
@@ -107,7 +108,7 @@ fun StyledListItem(
         title?.let {
             Box(
                 modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page)
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             ) {
@@ -123,7 +124,7 @@ fun StyledListItem(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                    if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page,
                     RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
                 )
                 .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
@@ -161,8 +162,8 @@ fun StyledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -170,7 +171,7 @@ fun StyledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -181,7 +182,7 @@ fun StyledListItem(
         title?.let {
             Box(
                 modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page)
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             ) {
@@ -197,7 +198,7 @@ fun StyledListItem(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                    if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page,
                     RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
                 )
                 .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
@@ -206,7 +207,7 @@ fun StyledListItem(
                 onClick = onClick,
                 content = {
                     when (design.system) {
-                        DesignSystem.Apple -> {
+                        DesignSystem.Apple, DesignSystem.OneUI -> {
                             Text(
                                 text = contentText,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -253,8 +254,8 @@ fun StyledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -262,7 +263,7 @@ fun StyledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -273,7 +274,7 @@ fun StyledListItem(
         title?.let {
             Box(
                 modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page)
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             ) {
@@ -289,7 +290,7 @@ fun StyledListItem(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                    if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page,
                     RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
                 )
                 .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
@@ -298,7 +299,7 @@ fun StyledListItem(
                 onClick = onClick,
                 content = {
                     when (design.system) {
-                        DesignSystem.Apple -> {
+                        DesignSystem.Apple, DesignSystem.OneUI -> {
                             Text(
                                 text = contentText,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -345,8 +346,8 @@ fun StyledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -354,7 +355,7 @@ fun StyledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -365,7 +366,7 @@ fun StyledListItem(
         title?.let {
             Box(
                 modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page)
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             ) {
@@ -381,7 +382,7 @@ fun StyledListItem(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                    if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page,
                     RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
                 )
                 .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
@@ -390,7 +391,7 @@ fun StyledListItem(
                 onClick = onClick,
                 content = {
                     when (design.system) {
-                        DesignSystem.Apple -> {
+                        DesignSystem.Apple, DesignSystem.OneUI -> {
                             Text(
                                 text = contentText,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -428,7 +429,7 @@ fun StyledListItem(
         if (supportingText != null && design.system == DesignSystem.Apple && orientation == StyledListItemOrientation.Vertical) {
             Box(
                 modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (m3eEnabled) Color.Transparent else LocalSurfaces.current.page)
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             ) {
@@ -455,8 +456,8 @@ fun StyledListScope.styledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -464,7 +465,7 @@ fun StyledListScope.styledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -475,7 +476,7 @@ fun StyledListScope.styledListItem(
             onClick = onClick,
             content = {
                 when (design.system) {
-                    DesignSystem.Apple -> {
+                    DesignSystem.Apple, DesignSystem.OneUI -> {
                         Text(
                             text = contentText,
                             style = MaterialTheme.typography.bodyMedium,
@@ -518,8 +519,8 @@ fun StyledListScope.styledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -527,7 +528,7 @@ fun StyledListScope.styledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -564,8 +565,8 @@ fun StyledListScope.styledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -573,7 +574,7 @@ fun StyledListScope.styledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -584,7 +585,7 @@ fun StyledListScope.styledListItem(
             onClick = onClick,
             content = {
                 when (design.system) {
-                    DesignSystem.Apple -> {
+                    DesignSystem.Apple, DesignSystem.OneUI -> {
                         Text(
                             text = contentText,
                             style = MaterialTheme.typography.bodyMedium,
@@ -628,8 +629,8 @@ fun StyledListScope.styledListItem(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -637,7 +638,7 @@ fun StyledListScope.styledListItem(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -648,7 +649,7 @@ fun StyledListScope.styledListItem(
             onClick = onClick,
             content = {
                 when (design.system) {
-                    DesignSystem.Apple -> {
+                    DesignSystem.Apple, DesignSystem.OneUI -> {
                         Text(
                             text = contentText,
                             style = MaterialTheme.typography.bodyMedium,
@@ -709,8 +710,8 @@ private fun StyledListItemContent(
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LocalSurfaces.current.card,
+                disabledContainerColor = LocalSurfaces.current.card,
                 disabledContentColor = contentColor,
                 disabledSupportingContentColor = supportingContentColor,
                 disabledTrailingContentColor = trailingContentColor
@@ -718,7 +719,7 @@ private fun StyledListItemContent(
         }
     } else ListItemDefaults.segmentedColors().run {
         copy(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = LocalSurfaces.current.card,
             disabledContainerColor = disabledContainerColor
         )
     }
@@ -729,7 +730,7 @@ private fun StyledListItemContent(
     val scope = rememberCoroutineScope()
 
     when (design.system) {
-        DesignSystem.Apple -> {
+        DesignSystem.Apple, DesignSystem.OneUI -> {
             val surfaceColor = colors.containerColor
             val pressedColor = MaterialTheme.colorScheme.surfaceContainerLow
 

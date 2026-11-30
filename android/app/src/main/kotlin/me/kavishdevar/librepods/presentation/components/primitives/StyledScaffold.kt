@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import android.annotation.SuppressLint
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -127,9 +128,9 @@ fun StyledScaffold(
     val screenCutoutShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = bottomRadius, bottomEnd = bottomRadius)
 
     when (design.system) {
-        DesignSystem.Material -> {
+        DesignSystem.Material, DesignSystem.OneUI -> {
             Scaffold(
-                containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = LocalSurfaces.current.page,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
                     .then(
@@ -197,7 +198,7 @@ fun StyledScaffold(
                             modifier = if (design.blurTopBarInMaterial) Modifier.hazeBlur(
                                 input = HazeInput.Sources(hazeState),
                             ) else Modifier,
-                            colors = TopAppBarDefaults.topAppBarColors().copy(containerColor = if (design.blurTopBarInMaterial) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                            colors = TopAppBarDefaults.topAppBarColors().copy(containerColor = if (design.blurTopBarInMaterial) Color.Transparent else LocalSurfaces.current.page)
                         )
                     }
                 },
@@ -222,7 +223,7 @@ fun StyledScaffold(
         }
         DesignSystem.Apple -> {
             Scaffold(
-                containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = LocalSurfaces.current.page,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
                     .then(

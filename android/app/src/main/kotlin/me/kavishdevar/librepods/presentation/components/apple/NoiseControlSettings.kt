@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.components.apple
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -120,7 +121,7 @@ fun NoiseControlSettings(
     val design = LocalDesign.current
 
     when (design.system) {
-        DesignSystem.Material -> {
+        DesignSystem.Material, DesignSystem.OneUI -> {
             val options = buildList {
                 if (showOffListeningMode) {
                     add(
@@ -581,7 +582,7 @@ fun NoiseControlSettings(
                             modifier = Modifier
                                 .background(
                                     @Suppress("KotlinConstantConditions")
-                                    if (showLabels) if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+                                    if (showLabels) LocalSurfaces.current.page
                                     else MaterialTheme.colorScheme.surfaceContainerHigh
                                 ), // else backdrop doesn't work
                         ) {

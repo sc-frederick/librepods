@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
@@ -71,7 +72,7 @@ fun OpenSourceLicensesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                .background(LocalSurfaces.current.page)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -98,9 +99,9 @@ fun OpenSourceLicensesScreen(
                 ),
 
                 variantColors = LibraryDefaults.m3VariantColors(
-                    rowBackground = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                    rowBackground = LocalSurfaces.current.page,
                     rowOnBackground = MaterialTheme.colorScheme.onSurface,
-                    rowExpandedBackground = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+                    rowExpandedBackground = LocalSurfaces.current.page
                 ),
 
                 divider = {
@@ -178,7 +179,7 @@ fun OpenSourceLicensesScreen(
                                         bottomEnd = if (index == count - 1) 24.dp else 8.dp
                                     )
                                 )
-                                .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                                .background(LocalSurfaces.current.page)
                         )
                     }
                 }
