@@ -8,7 +8,6 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
-import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -295,18 +294,7 @@ class BLEManager(
                 BatteryComponent.LEFT to leftByteIndex,
                 BatteryComponent.RIGHT to rightByteIndex
             )) {
-                val raw = plaintext[index].toInt() and 0xFF
-                if (raw == 0xFF) continue
-                val charging = raw and 0x80 != 0
-                add(
-                    Battery(
-                        component = component,
-                        level = raw and 0x7F,
-                        status = if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING,
-                        source = BatterySource.BUDS_ADVERT,
-                        timestamp = System.currentTimeMillis()
-                    )
-                )
+                advertBattery(component, plaintext[index], BatterySource.BUDS_ADVERT)?.let(::add)
             }
         }
 
@@ -453,18 +441,7 @@ class BLEManager(
                             BatteryComponent.LEFT to 4,
                             BatteryComponent.RIGHT to 5
                         )) {
-                            val raw = plaintext[index].toInt() and 0xFF
-                            if (raw == 0xFF) continue
-                            val charging = raw and 0x80 != 0
-                            add(
-                                Battery(
-                                    component,
-                                    raw and 0x7F,
-                                    if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING,
-                                    BatterySource.CASE_ADVERT,
-                                    System.currentTimeMillis()
-                                )
-                            )
+                            advertBattery(component, plaintext[index], BatterySource.CASE_ADVERT)?.let(::add)
                         }
                     }
 
@@ -497,6 +474,24 @@ class BLEManager(
         return false
     }
 
+    /**
+     * Decodes one advertised battery byte: bit 7 is "charging", bits 0-6 the level. 0x7F (and
+     * 0xFF with the charging bit) means "unknown", e.g. for a bud the AirPods cannot see; anything
+     * above 100 is not a level and must not be shown as one (it was shown as 127%).
+     */
+    private fun advertBattery(component: BatteryComponent, byte: Byte, source: BatterySource): Battery? {
+        val raw = byte.toInt() and 0xFF
+        val level = raw and 0x7F
+        if (level > 100) return null
+        return Battery(
+            component = component,
+            level = level,
+            status = if (raw and 0x80 != 0) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING,
+            source = source,
+            timestamp = System.currentTimeMillis()
+        )
+    }
+
     private fun isValidCasePlaintext(pt: ByteArray): Boolean {
         if (pt.size != 16) return false
         if (pt[1] != 0x20.toByte() || pt[15] != 0.toByte()) return false
@@ -507,7 +502,8 @@ class BLEManager(
     }
 
     fun getCandidateDevicesForProxConnect(): List<Pair<AppleDevice, AccessoryState>> {
-        val now = SystemClock.elapsedRealtime()
+        // lastSeenMap holds wall-clock times (System.currentTimeMillis()).
+        val now = System.currentTimeMillis()
         return getDevices().values
             .filterIsInstance<AppleDevice>()
             .mapNotNull { device ->
