@@ -82,6 +82,7 @@ import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.data.app.ColorStyle
+import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import kotlin.math.abs
@@ -93,6 +94,11 @@ fun StyledSwitch(
     enabled: Boolean = true,
     backgroundColor: Color,
 ) {
+    if (LocalDesign.current.system == DesignSystem.OneUI) {
+        OneUISwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        return
+    }
+
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val haptics = LocalHapticFeedback.current
 

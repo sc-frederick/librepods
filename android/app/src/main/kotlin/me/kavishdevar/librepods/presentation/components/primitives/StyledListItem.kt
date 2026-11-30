@@ -42,6 +42,7 @@ import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -407,12 +408,20 @@ fun StyledListItem(
                         }
                     }
                 },
-                supportingContent = if (supportingText != null && (design.system == DesignSystem.Material || orientation == StyledListItemOrientation.Horizontal)) {
+                supportingContent = if (supportingText != null && (design.system != DesignSystem.Apple || orientation == StyledListItemOrientation.Horizontal)) {
                     @Composable {
                         Text(
                             text = supportingText,
-                            style = if (design.system == DesignSystem.Apple && orientation == StyledListItemOrientation.Horizontal) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(0.7f),
+                            style = when {
+                                design.system == DesignSystem.OneUI -> MaterialTheme.typography.bodyMedium
+                                design.system == DesignSystem.Apple && orientation == StyledListItemOrientation.Horizontal -> MaterialTheme.typography.bodyMedium
+                                else -> MaterialTheme.typography.bodySmall
+                            },
+                            color = if (design.system == DesignSystem.OneUI && orientation == StyledListItemOrientation.Horizontal) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(0.7f)
+                            },
                         )
                     }
                 } else null,
@@ -669,8 +678,13 @@ fun StyledListScope.styledListItem(
                    @Composable {
                         Text(
                             text = supportingText,
-                            style = if (design.system == DesignSystem.Apple && orientation == StyledListItemOrientation.Horizontal) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                            color = if (design.system == DesignSystem.Material) LocalContentColor.current.copy(0.7f) else MaterialTheme.colorScheme.onSurface.copy(0.7f), // TODO: move to color scheme
+                            style = if (design.system != DesignSystem.Material && orientation == StyledListItemOrientation.Horizontal) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                            color = when {
+                                design.system == DesignSystem.Material -> LocalContentColor.current.copy(0.7f)
+                                // One UI shows a setting's current value in the accent color.
+                                design.system == DesignSystem.OneUI && orientation == StyledListItemOrientation.Horizontal -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurface.copy(0.7f)
+                            },
                         )
                     }
                 } else null,
@@ -737,9 +751,13 @@ private fun StyledListItemContent(
             var backgroundColor by remember(surfaceColor) { mutableStateOf(surfaceColor) }
             val animatedBackgroundColor by animateColorAsState(targetValue = backgroundColor, animationSpec = tween(durationMillis = 500))
 
+            val oneUI = design.system == DesignSystem.OneUI
+
             val trailingContentDefault: @Composable () -> Unit = {
                 if (trailingContent == null) {
-                    if (onClick != null) {
+                    // One UI shows neither chevrons nor trailing checkmarks: navigation rows
+                    // are plain, and single-choice rows get a leading radio button.
+                    if (onClick != null && !oneUI) {
                         if (selected != null) {
                             val floatAnimateState by animateFloatAsState(
                                 targetValue = if (selected) 1f else 0f,
@@ -856,22 +874,35 @@ private fun StyledListItemContent(
                             leadingContent()
                             Spacer(modifier = Modifier.width(8.dp))
                         }
+                    } else if (oneUI && selected != null) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = null,
+                            enabled = enabled,
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
                     }
                     Column(
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = if (oneUI && supportingContent != null) 14.dp else 0.dp)
                     ) {
                         content()
                         supportingContent?.let {
                             if (orientation == StyledListItemOrientation.Vertical) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 it()
+                            } else if (oneUI) {
+                                // One UI puts a setting's current value under its name.
+                                Spacer(modifier = Modifier.height(2.dp))
+                                it()
                             }
                         }
                     }
 
                     supportingContent?.let {
-                        if (orientation == StyledListItemOrientation.Horizontal) {
+                        if (orientation == StyledListItemOrientation.Horizontal && !oneUI) {
                             it()
                         }
                     }

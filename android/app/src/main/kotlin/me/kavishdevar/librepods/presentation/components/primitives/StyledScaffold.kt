@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -128,7 +129,7 @@ fun StyledScaffold(
     val screenCutoutShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = bottomRadius, bottomEnd = bottomRadius)
 
     when (design.system) {
-        DesignSystem.Material, DesignSystem.OneUI -> {
+        DesignSystem.Material -> {
             Scaffold(
                 containerColor = LocalSurfaces.current.page,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -218,6 +219,66 @@ fun StyledScaffold(
                         .clip(screenCutoutShape)
                 ) {
                     content(paddingValues.calculateTopPadding(), paddingValues.calculateBottomPadding())
+                }
+            }
+        }
+        DesignSystem.OneUI -> {
+            val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+            val pageColor = LocalSurfaces.current.page
+            Scaffold(
+                containerColor = pageColor,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                modifier = Modifier
+                    .then(
+                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
+                            elevation = 36.dp,
+                            shape = screenCutoutShape,
+                            ambientColor = Color.Black,
+                            spotColor = Color.Black
+                        ) else Modifier.shadow(
+                            elevation = 36.dp,
+                            shape = screenCutoutShape,
+                            ambientColor = Color.Gray,
+                            spotColor = Color.Gray
+                        )
+                    )
+                    .clip(screenCutoutShape)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                topBar = {
+                    AnimatedVisibility(
+                        visible = visible,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
+                    ) {
+                        OneUIAppBar(
+                            title = title,
+                            navigateBack = navigateBack,
+                            scrollBehavior = scrollBehavior,
+                            containerColor = pageColor,
+                            actions = {
+                                actionButtons.forEach { actionButton ->
+                                    actionButton(HazeInput.Sources(hazeState))
+                                }
+                            }
+                        )
+                    }
+                },
+            ) { paddingValues ->
+                // The One UI bar is opaque and content starts below it, so screens get
+                // no top padding to reserve.
+                Box(
+                    modifier = modifier
+                        .then(
+                            if (visible) Modifier.padding(
+                                start = paddingValues.calculateStartPadding(LocalLayoutDirection.current),
+                                end = paddingValues.calculateEndPadding(LocalLayoutDirection.current),
+                                top = paddingValues.calculateTopPadding()
+                            ) else Modifier
+                        )
+                        .fillMaxSize()
+                        .hazeSource(hazeState)
+                ) {
+                    content(0.dp, paddingValues.calculateBottomPadding())
                 }
             }
         }
