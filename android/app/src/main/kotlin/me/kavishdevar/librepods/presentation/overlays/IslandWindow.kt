@@ -227,6 +227,10 @@ class IslandWindow(
             setupComposeView()
         }
 
+        // Set the state first so the window is laid out at the expanded width; a wrap_content
+        // window is first measured at the platform's preferred dialog width and would clip the island.
+        islandState = forcedState?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
+
         if (composeView?.parent == null) {
             val params = createLayoutParams(islandState)
             try {
@@ -236,9 +240,9 @@ class IslandWindow(
             } catch (e: Exception) {
                 Log.e("IslandWindow", "Error adding overlay view: $e")
             }
+        } else {
+            updateWindowParams(islandState)
         }
-
-        islandState = forcedState?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
 
         if (!keepOpen) resetTimer()
     }
