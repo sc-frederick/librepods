@@ -8,7 +8,6 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
-import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -503,7 +502,8 @@ class BLEManager(
     }
 
     fun getCandidateDevicesForProxConnect(): List<Pair<AppleDevice, AccessoryState>> {
-        val now = SystemClock.elapsedRealtime()
+        // lastSeenMap holds wall-clock times (System.currentTimeMillis()).
+        val now = System.currentTimeMillis()
         return getDevices().values
             .filterIsInstance<AppleDevice>()
             .mapNotNull { device ->
