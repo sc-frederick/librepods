@@ -515,8 +515,9 @@ fun DeviceListScreen(
                                             styledListItem(
                                                 content = {
                                                     NoiseControlSettings(
-                                                        modifier = Modifier.padding(vertical = 8.dp).height(64.dp),
-                                                        showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0) == 1.toByte(),
+                                                        modifier = if (design.system == DesignSystem.Apple) Modifier.padding(vertical = 8.dp).height(64.dp) else Modifier.padding(vertical = 8.dp),
+                                                        showTitle = false,
+                                                        showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
                                                         noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0)?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
                                                             CoroutineScope(Dispatchers.IO).launch {
@@ -535,7 +536,9 @@ fun DeviceListScreen(
                                                                 )
                                                             }
                                                         },
-                                                        showLabels = false
+                                                        // Icons alone don't say which mode is which; Apple's slider
+                                                        // stays compact.
+                                                        showLabels = design.system != DesignSystem.Apple
                                                     )
                                                 }
                                             )
