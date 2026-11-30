@@ -467,10 +467,27 @@ class LibrePodsService: Service() {
                         )
                     )
 
-                    BluetoothDevice.ACTION_UUID -> onDeviceConnected(bluetoothDevice)
+                    BluetoothDevice.ACTION_UUID -> {
+                        // ACTION_UUID also fires for SDP results while the AirPods are connected to
+                        // another host. Opening AACP then pages them back to the phone, so the other
+                        // device can never keep them.
+                        if (isAclConnected(bluetoothDevice)) {
+                            onDeviceConnected(bluetoothDevice)
+                        } else {
+                            Log.d(TAG, "UUID result for ${bluetoothDevice.address.redactMac()} without an ACL link; not opening AACP")
+                        }
+                    }
                 }
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun isAclConnected(bluetoothDevice: BluetoothDevice): Boolean = try {
+        BluetoothDevice::class.java.getMethod("isConnected").invoke(bluetoothDevice) as Boolean
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not check the ACL state, assuming connected: ${e.message}")
+        true
     }
 
     fun registerBluetoothReceivers() {
