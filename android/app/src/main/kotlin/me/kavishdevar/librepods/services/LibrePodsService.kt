@@ -77,6 +77,7 @@ import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.utils.DemoDevice
 import me.kavishdevar.librepods.utils.MediaController
 import me.kavishdevar.librepods.utils.calculateLevel
 import java.time.ZoneOffset
@@ -433,6 +434,11 @@ class LibrePodsService: Service() {
 
                 _devices.update { it + (device.macAddress to device) }
             }
+        }
+
+        if (DemoDevice.isEnabled(getSharedPreferences("settings", MODE_PRIVATE))) {
+            val demo = DemoDevice.create(this, bluetoothAdapter)
+            _devices.update { it + (demo.macAddress to demo) }
         }
     }
 

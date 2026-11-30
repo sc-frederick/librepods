@@ -1,0 +1,92 @@
+/*
+    LibrePods - AirPods liberated from Apple’s ecosystem
+    Copyright (C) 2025 LibrePods contributors
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+package me.kavishdevar.librepods.utils
+
+import android.bluetooth.BluetoothAdapter
+import android.content.Context
+import android.content.SharedPreferences
+import me.kavishdevar.librepods.BuildConfig
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.data.apple.AccessoryState
+import me.kavishdevar.librepods.core.data.apple.DeviceColor
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.ConnectionState
+
+/**
+ * Debug builds only: a fake pair of AirPods so every screen can be rendered
+ * on an emulator or a phone without real hardware. Nothing is sent over
+ * Bluetooth because the device is created in the CONNECTED state, which
+ * skips AppleDevice.connect().
+ *
+ * Enable by setting the boolean "debug_demo_device" in the "settings" shared
+ * preferences (see scripts/demo-device.sh), then restart the app.
+ */
+object DemoDevice {
+    const val PREF_KEY = "debug_demo_device"
+    private const val MAC = "02:00:00:DE:40:01"
+
+    fun isEnabled(sharedPreferences: SharedPreferences): Boolean =
+        BuildConfig.DEBUG && sharedPreferences.getBoolean(PREF_KEY, false)
+
+    fun create(context: Context, adapter: BluetoothAdapter): AppleDevice {
+        val device = AppleDevice(
+            context = context,
+            bluetoothAdapter = adapter,
+            bluetoothDevice = adapter.getRemoteDevice(MAC),
+            currentState = ConnectionState.CONNECTED
+        )
+        val now = System.currentTimeMillis()
+        device.loadInitialState(
+            state = AppleState(
+                isLocallyConnected = true,
+                state = AccessoryState.Music,
+                caseLidOpen = false,
+                battery = setOf(
+                    Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                    Battery(BatteryComponent.RIGHT, 79, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                    Battery(BatteryComponent.CASE, 64, BatteryStatus.CHARGING, BatterySource.AACP, now),
+                ),
+                controlStates = mapOf(
+                    // 0x02 = noise cancellation
+                    ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(0x02),
+                ),
+            ),
+            settings = AppleSettings(),
+            metadata = AppleMetadata(
+                name = "Demo AirPods Pro",
+                model = AirPodsModel.AIRPODS_PRO_2_USBC,
+                modelName = "AirPods Pro 2 (USB-C)",
+                modelNumber = "A3047",
+                manufacturer = "Apple Inc.",
+                serialNumber = "DEMO0000001",
+                version1 = "8A358",
+                color = DeviceColor.White,
+            )
+        )
+        return device
+    }
+}
