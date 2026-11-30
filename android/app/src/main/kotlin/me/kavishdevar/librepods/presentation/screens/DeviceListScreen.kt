@@ -133,6 +133,8 @@ fun DeviceListScreen(
     StyledScaffold(
         title = singleName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name),
         navigateBack = null,
+        // Battery and listening mode lead; no large One UI title above them.
+        largeTitle = false,
         actionButtons = listOf(
             { hazeInput ->
                 if (design.system == DesignSystem.Material) {

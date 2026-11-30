@@ -106,6 +106,8 @@ fun StyledScaffold(
     navigateBack: (() -> Unit)?,
     actionButtons: List<@Composable (hazeInput: HazeInput) -> Unit> = emptyList(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    /** One UI only: show the large title in an expanded viewing area. Off for screens that lead with content. */
+    largeTitle: Boolean = true,
     content: @Composable BoxScope.(topPadding: Dp, bottomPadding: Dp) -> Unit
 ) {
     val design = LocalDesign.current
@@ -243,6 +245,7 @@ fun StyledScaffold(
                     ) {
                         OneUIAppBar(
                             title = title,
+                            expandable = largeTitle,
                             navigateBack = navigateBack,
                             scrollBehavior = scrollBehavior,
                             containerColor = pageColor,
