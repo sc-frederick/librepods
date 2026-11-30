@@ -249,6 +249,10 @@ class LibrePodsService: Service() {
                     AccessoryState.Disconnected -> settings.connectOnMediaWhenAccessoryDisconnected
                     AccessoryState.Idle -> settings.connectOnMediaWhenAccessoryIdle
                     AccessoryState.Music -> settings.connectOnMediaWhenAccessoryMusic
+                    // The first advertisement after the AirPods reappear can carry an unmapped
+                    // state byte. Refusing then means the takeover only happens on the next media
+                    // change, so follow the most conservative media setting instead.
+                    AccessoryState.Unknown -> settings.connectOnMediaWhenAccessoryMusic
                     else -> false
                 } else -> false
             }
