@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,7 +81,7 @@ fun StyledToggle(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) else ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LocalSurfaces.current.card,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )
@@ -101,7 +104,7 @@ fun StyledToggle(
             modifier = modifier
                 .fillMaxWidth()
                 .background(
-                    if (m3eEnabled) if (header) MaterialTheme.colorScheme.primaryContainer else Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    if (m3eEnabled) if (header) MaterialTheme.colorScheme.primaryContainer else Color.Transparent else LocalSurfaces.current.card,
                     RoundedCornerShape(if (m3eEnabled) (if (header) 64.dp else 16.dp) else 28.dp)
                 )
                 .clip(RoundedCornerShape(if (m3eEnabled) (if (header) 64.dp else 16.dp) else 28.dp))
@@ -153,7 +156,7 @@ fun StyledListScope.styledToggle(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
     colors: ListItemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LocalSurfaces.current.card,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )
@@ -188,7 +191,7 @@ private fun StyledToggleContent(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) else ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LocalSurfaces.current.card,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )
@@ -294,7 +297,7 @@ private fun StyledToggleContent(
                     .fillMaxWidth()
                     .background(
                         shape = RoundedCornerShape(28.dp),
-                        color = if (isPressed.value) Color(0xFFE0E0E0) else Color.Transparent
+                        color = if (isPressed.value) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent
                     )
                     .padding(16.dp)
                     .pointerInput(Unit) {
@@ -306,14 +309,16 @@ private fun StyledToggleContent(
                             }
                         )
                     }
-                    .clickable(
+                    // toggleable rather than clickable so TalkBack announces a switch and its state.
+                    .toggleable(
+                        value = currentChecked,
+                        enabled = enabled,
+                        role = Role.Switch,
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {
-                        if (enabled) {
-                            scope.launch { haptics.performHapticFeedback(if (!currentChecked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) }
-                            onCheckedChange(!currentChecked)
-                        }
+                        scope.launch { haptics.performHapticFeedback(if (!currentChecked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) }
+                        onCheckedChange(!currentChecked)
                     },
                 verticalAlignment = Alignment.CenterVertically
             ) {

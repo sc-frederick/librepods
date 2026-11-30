@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.util.Log
@@ -234,7 +235,7 @@ fun StyledSlider(
     index: Int = 0,
     count: Int = 1,
     colors: ListItemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LocalSurfaces.current.card,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )
@@ -242,7 +243,7 @@ fun StyledSlider(
     val design = LocalDesign.current
 
     when (design.system) {
-        DesignSystem.Material -> {
+        DesignSystem.Material, DesignSystem.OneUI -> {
             val defaultShape = when {
                 count == 1 -> RoundedCornerShape(24.dp)
 

@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -404,7 +405,7 @@ fun EqualizerCard(
                         }
                     }
 
-                    val backgroundColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+                    val backgroundColor = LocalSurfaces.current.page
 
                     Canvas(
                         modifier = Modifier
@@ -640,7 +641,7 @@ fun EqualizerCard(
                                     )
                                     .border(
                                         2.5.dp,
-                                        if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                                        LocalSurfaces.current.page,
                                         CircleShape
                                     )
                                     .draggable(

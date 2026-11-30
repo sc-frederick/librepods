@@ -18,6 +18,17 @@
 
 package me.kavishdevar.librepods.presentation.components.apple
 
+import me.kavishdevar.librepods.presentation.design.sectionHeader
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.animateColorAsState
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -115,11 +126,23 @@ fun NoiseControlSettings(
     onNoiseControlModeChanged: (Int) -> Unit,
     adaptiveStrength: Int = 0,
     onAdaptiveStrengthChanged: (Int) -> Unit,
-    showLabels: Boolean = true
+    showLabels: Boolean = true,
+    showTitle: Boolean = showLabels,
 ) {
     val design = LocalDesign.current
 
     when (design.system) {
+        DesignSystem.OneUI -> {
+            OneUIListeningModeSelector(
+                modifier = modifier,
+                options = listeningModeOptions(showOffListeningMode),
+                selectedMode = NoiseControlMode.entries[(noiseControlModeValue - 1).coerceIn(0, NoiseControlMode.entries.lastIndex)],
+                onSelect = { onNoiseControlModeChanged(it.ordinal + 1) },
+                showLabels = showLabels,
+                showTitle = showTitle,
+            )
+        }
+
         DesignSystem.Material -> {
             val options = buildList {
                 if (showOffListeningMode) {
@@ -158,7 +181,7 @@ fun NoiseControlSettings(
             val selectedMode = NoiseControlMode.entries[(noiseControlModeValue - 1).coerceIn(0, NoiseControlMode.entries.lastIndex)]
 
             Column(modifier = modifier) {
-                if (showLabels) {
+                if (showTitle) {
                     Text(
                         text = stringResource(R.string.listening_mode),
                         color = MaterialTheme.colorScheme.primary,
@@ -581,7 +604,7 @@ fun NoiseControlSettings(
                             modifier = Modifier
                                 .background(
                                     @Suppress("KotlinConstantConditions")
-                                    if (showLabels) if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+                                    if (showLabels) LocalSurfaces.current.page
                                     else MaterialTheme.colorScheme.surfaceContainerHigh
                                 ), // else backdrop doesn't work
                         ) {
@@ -857,6 +880,110 @@ fun NoiseControlSettingsPreview() {
                         valueRange = 0f..100f,
                         independent = true
                     )
+                }
+            }
+        }
+    }
+}
+
+
+private fun listeningModeOptions(showOff: Boolean): List<Triple<NoiseControlMode, Int, Int>> = buildList {
+    if (showOff) add(Triple(NoiseControlMode.OFF, R.string.off, R.drawable.ic_noise_cancellation))
+    add(Triple(NoiseControlMode.TRANSPARENCY, R.string.transparency, R.drawable.ic_transparency))
+    add(Triple(NoiseControlMode.ADAPTIVE, R.string.adaptive, R.drawable.ic_adaptive))
+    add(Triple(NoiseControlMode.NOISE_CANCELLATION, R.string.noise_cancellation, R.drawable.ic_noise_cancellation))
+}
+
+/**
+ * Galaxy Wearable style: a row of round buttons with the mode name under each.
+ * The selected one is filled with the accent color.
+ */
+@Composable
+private fun OneUIListeningModeSelector(
+    modifier: Modifier,
+    options: List<Triple<NoiseControlMode, Int, Int>>,
+    selectedMode: NoiseControlMode,
+    onSelect: (NoiseControlMode) -> Unit,
+    showLabels: Boolean,
+    showTitle: Boolean,
+) {
+    val haptics = LocalHapticFeedback.current
+    Column(modifier = modifier) {
+        if (showTitle) {
+            Text(
+                text = stringResource(R.string.listening_mode),
+                color = MaterialTheme.colorScheme.sectionHeader,
+                style = MaterialTheme.typography.bodyMediumEmphasized,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 4.dp)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    // Standalone it is its own card; inside a list row it already sits on one.
+                    if (showTitle) Modifier
+                        .background(LocalSurfaces.current.card, RoundedCornerShape(28.dp))
+                        .padding(vertical = 16.dp, horizontal = 8.dp)
+                    else Modifier
+                ),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Top,
+        ) {
+            options.forEach { (mode, labelRes, iconRes) ->
+                val selected = mode == selectedMode
+                val container by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    label = "oneui-mode-container"
+                )
+                val content by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "oneui-mode-content"
+                )
+                val label = stringResource(labelRes)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (!selected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    onSelect(mode)
+                                }
+                            }
+                        )
+                        .semantics { contentDescription = label }
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(if (showLabels) 56.dp else 44.dp)
+                            .background(container, CircleShape)
+                    ) {
+                        Icon(
+                            bitmap = ImageBitmap.imageResource(iconRes),
+                            contentDescription = null,
+                            tint = content,
+                            modifier = Modifier.size(if (showLabels) 30.dp else 24.dp)
+                        )
+                    }
+                    if (showLabels) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                    }
                 }
             }
         }

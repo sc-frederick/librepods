@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -109,7 +110,7 @@ fun ReleaseNotesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(52.dp)),
+                .background(LocalSurfaces.current.page, RoundedCornerShape(52.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

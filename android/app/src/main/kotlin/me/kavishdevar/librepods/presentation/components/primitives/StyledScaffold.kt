@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.R
+import androidx.compose.ui.res.stringResource
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import android.annotation.SuppressLint
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -72,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -129,7 +133,7 @@ fun StyledScaffold(
     when (design.system) {
         DesignSystem.Material -> {
             Scaffold(
-                containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = LocalSurfaces.current.page,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
                     .then(
@@ -157,21 +161,10 @@ fun StyledScaffold(
                                 if (navigateBack != null) {
                                     Row {
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        FilledTonalIconButton(
-                                            onClick = navigateBack,
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .size(
-                                                    IconButtonDefaults.mediumContainerSize(
-                                                        IconButtonDefaults.IconButtonWidthOption.Narrow
-                                                    )
-                                                ),
-                                            shape = IconButtonDefaults.mediumRoundShape
-                                        ) {
+                                        FilledTonalIconButton(onClick = navigateBack) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowBack,
-                                                contentDescription = "",
-                                                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                                                contentDescription = stringResource(R.string.back),
                                             )
                                         }
                                     }
@@ -197,7 +190,7 @@ fun StyledScaffold(
                             modifier = if (design.blurTopBarInMaterial) Modifier.hazeBlur(
                                 input = HazeInput.Sources(hazeState),
                             ) else Modifier,
-                            colors = TopAppBarDefaults.topAppBarColors().copy(containerColor = if (design.blurTopBarInMaterial) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                            colors = TopAppBarDefaults.topAppBarColors().copy(containerColor = if (design.blurTopBarInMaterial) Color.Transparent else LocalSurfaces.current.page)
                         )
                     }
                 },
@@ -220,9 +213,69 @@ fun StyledScaffold(
                 }
             }
         }
+        DesignSystem.OneUI -> {
+            val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+            val pageColor = LocalSurfaces.current.page
+            Scaffold(
+                containerColor = pageColor,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                modifier = Modifier
+                    .then(
+                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
+                            elevation = 36.dp,
+                            shape = screenCutoutShape,
+                            ambientColor = Color.Black,
+                            spotColor = Color.Black
+                        ) else Modifier.shadow(
+                            elevation = 36.dp,
+                            shape = screenCutoutShape,
+                            ambientColor = Color.Gray,
+                            spotColor = Color.Gray
+                        )
+                    )
+                    .clip(screenCutoutShape)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                topBar = {
+                    AnimatedVisibility(
+                        visible = visible,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
+                    ) {
+                        OneUIAppBar(
+                            title = title,
+                            navigateBack = navigateBack,
+                            scrollBehavior = scrollBehavior,
+                            containerColor = pageColor,
+                            actions = {
+                                actionButtons.forEach { actionButton ->
+                                    actionButton(HazeInput.Sources(hazeState))
+                                }
+                            }
+                        )
+                    }
+                },
+            ) { paddingValues ->
+                // The One UI bar is opaque and content starts below it, so screens get
+                // no top padding to reserve.
+                Box(
+                    modifier = modifier
+                        .then(
+                            if (visible) Modifier.padding(
+                                start = paddingValues.calculateStartPadding(LocalLayoutDirection.current),
+                                end = paddingValues.calculateEndPadding(LocalLayoutDirection.current),
+                                top = paddingValues.calculateTopPadding()
+                            ) else Modifier
+                        )
+                        .fillMaxSize()
+                        .hazeSource(hazeState)
+                ) {
+                    content(0.dp, paddingValues.calculateBottomPadding())
+                }
+            }
+        }
         DesignSystem.Apple -> {
             Scaffold(
-                containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = LocalSurfaces.current.page,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
                     .then(

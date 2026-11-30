@@ -136,6 +136,17 @@ fun AppAppearanceSettingsScreen(
                         onIconStyleChanged(IconStyle.Material)
                     },
                 )
+
+                styledListItem(
+                    contentText = stringResource(R.string.one_ui),
+                    selected = designSystem == DesignSystem.OneUI,
+                    onClick = {
+                        onDesignSystemChanged(DesignSystem.OneUI)
+                        // The system font is SamsungOne on Galaxy phones.
+                        onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.SystemDefault))
+                        onIconStyleChanged(IconStyle.Material)
+                    },
+                )
             }
 
             StyledList(title = stringResource(R.string.icons)) {

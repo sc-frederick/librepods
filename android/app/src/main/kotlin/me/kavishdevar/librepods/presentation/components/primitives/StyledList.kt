@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -54,7 +55,7 @@ fun StyledList(
         title?.let {
             Box(
                 modifier = Modifier
-                    .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (surfaceColor.isSpecified) surfaceColor else LocalSurfaces.current.page)
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 12.dp else 4.dp)
             ) {
@@ -71,7 +72,7 @@ fun StyledList(
                 .fillMaxWidth()
                 .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
                 .background(
-                    color = if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = if (m3eEnabled) Color.Transparent else LocalSurfaces.current.card,
                     shape = RoundedCornerShape(if (m3eEnabled) 24.dp else 28.dp)
                 )
                 .clip(RoundedCornerShape(if (m3eEnabled) 24.dp else 28.dp))
@@ -94,7 +95,7 @@ fun StyledList(
         if (!m3eEnabled && description != null) {
             Box(
                 modifier = Modifier
-                    .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                    .background(if (surfaceColor.isSpecified) surfaceColor else LocalSurfaces.current.page)
                     .padding(vertical = 8.dp, horizontal = 16.dp)
             ) {
                 Text(

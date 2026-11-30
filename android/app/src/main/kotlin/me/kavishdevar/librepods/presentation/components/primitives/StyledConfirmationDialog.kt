@@ -80,7 +80,7 @@ fun StyledConfirmationDialog(
         exit = scaleOut(targetScale = 1.05f) + fadeOut()
     ) {
         when (design.system) {
-            DesignSystem.Material -> {
+            DesignSystem.Material, DesignSystem.OneUI -> {
                 BasicAlertDialog(
                     onDismissRequest = onDismiss,
                     properties = DialogProperties(

@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.presentation.components.apple
 
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -98,7 +99,7 @@ fun BatteryIndicator(
 
     Column(
         modifier = Modifier
-            .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer) // just for haze to work
+            .background(if (surfaceColor.isSpecified) surfaceColor else LocalSurfaces.current.page) // just for haze to work
             .padding(4.dp)
             .visible(battery.level > 0),
         horizontalAlignment = Alignment.CenterHorizontally

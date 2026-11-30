@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.updateTransition
@@ -49,7 +50,7 @@ fun StyledInputField(
     singleLine: Boolean = true,
     forceApple: Boolean = false,
     colors: ListItemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LocalSurfaces.current.card,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )
@@ -57,7 +58,7 @@ fun StyledInputField(
     val design = LocalDesign.current
 
     when (design.system) {
-        DesignSystem.Material -> {
+        DesignSystem.Material, DesignSystem.OneUI -> {
             TextField(
                 state = inputState,
                 placeholder = {
