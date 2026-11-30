@@ -101,6 +101,16 @@ android {
                 minSdk = 33
             }
         }
+        // Fork-only: release code (R8, not debuggable) signed with the debug key, so it
+        // installs over a debug build without an uninstall. Used for performance work
+        // and day-to-day use; the upstream release type is untouched.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            isDebuggable = false
+            versionNameSuffix = "-benchmark"
+        }
         debug {
             if (releaseSigningAvailable) {
                 signingConfig = signingConfigs.getByName("release")
