@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.material3.OutlinedButton
+import me.kavishdevar.librepods.presentation.design.typography.GeistMonoFamily
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -202,7 +204,7 @@ fun AppleSettingsScreen(
     val debugMode = LocalDebugMode.current
 
     StyledScaffold(
-        title = uiState.metadata.name,
+        title = stringResource(R.string.airpods_settings),
         navigateBack = navigateBack
     ) { topPadding, bottomPadding ->
         if (debugMode) {
@@ -247,15 +249,6 @@ fun AppleSettingsScreen(
         ) {
             item(key = "top_padding") { Spacer(modifier = Modifier.height(topPadding)) }
 
-            item(key = "spacer_battery") { Spacer(modifier = Modifier.height(16.dp)) }
-            item(key = "battery") {
-                BatteryView(
-                    batteryList = state.battery,
-                    primaryImageRes = spec.primaryImageRes,
-                    caseImageRes = spec.caseImageRes
-                )
-            }
-
             item(key = "spacer_name") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "name") {
                 StyledListItem(
@@ -286,29 +279,6 @@ fun AppleSettingsScreen(
             }
 
             if (baseCapabilities.contains(BaseCapability.LISTENING_MODE)) {
-                item(key = "spacer_noise") {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-                item(key = "listening_mode") {
-                    NoiseControlSettings(
-                        // The Apple selector is a fixed-height slider; the others size to
-                        // their labels, and a fixed height clipped the labels off.
-                        modifier = if (LocalDesign.current.system == DesignSystem.Apple) Modifier.height(100.dp) else Modifier,
-                        showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
-                        noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
-                        onNoiseControlModeChanged = {
-                            setControlCommandInt(
-                                ControlCommandIdentifier.LISTENING_MODE, it
-                            )
-                        },
-                        adaptiveStrength = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
-                        onAdaptiveStrengthChanged = {
-                            setControlCommandInt(
-                                ControlCommandIdentifier.AUTO_ANC_STRENGTH, it
-                            )
-                        }
-                    )
-                }
 
                 if (baseCapabilities.contains(BaseCapability.ADAPTIVE_AUDIO)) {
                     item(key = "adaptive_strength") {
@@ -589,31 +559,30 @@ fun AppleSettingsScreen(
 
             item(key = "spacer_about") { Spacer(modifier = Modifier.height(32.dp)) }
             item(key = "about") {
-                AboutCard(
-                    modelName = metadata.modelName,
-                    actualModel = metadata.modelNumber,
-                    serialNumbers = listOf(metadata.serialNumber, metadata.leftSerialNumber, metadata.rightSerialNumber),
-                    version = metadata.version3,
-                    navigateToVersion = navigateToVersion
+                StyledListItem(
+                    contentText = stringResource(R.string.about_these_airpods),
+                    supportingContent = {
+                        Text(
+                            text = listOf(metadata.modelNumber, metadata.version3).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = GeistMonoFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = navigateToVersion
                 )
             }
 
             item(key = "spacer_disconnect") { Spacer(modifier = Modifier.height(28.dp)) }
             item(key = "disconnect_button") {
-                StyledButton(
+                // A secondary action: outlined, centered, never the loudest thing on the screen.
+                OutlinedButton(
                     onClick = disconnect,
-                    backdrop = rememberLayerBackdrop(),
-                    isInteractive = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 48.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.disconnect),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Text(text = stringResource(R.string.disconnect))
                 }
             }
 

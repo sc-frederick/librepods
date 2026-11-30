@@ -73,13 +73,14 @@ fun OneUIAppBar(
     navigateBack: (() -> Unit)?,
     scrollBehavior: TopAppBarScrollBehavior,
     containerColor: Color,
+    expandable: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     // About a quarter of the screen, and none at all on short (landscape) windows
     // where it would leave no room for content.
-    val viewingAreaHeight: Dp = if (windowHeight < 560.dp) 0.dp else min(windowHeight * 0.25f, 200.dp)
+    val viewingAreaHeight: Dp = if (!expandable || windowHeight < 560.dp) 0.dp else min(windowHeight * 0.25f, 200.dp)
     val viewingAreaPx = with(density) { viewingAreaHeight.toPx() }
 
     SideEffect {

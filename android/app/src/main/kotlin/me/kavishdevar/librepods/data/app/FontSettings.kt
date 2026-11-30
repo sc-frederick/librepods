@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class FontSettings (
     val scale: FontSize = FontSize.Medium,
-    val fontFamilyOption: FontFamilyOption = FontFamilyOption.RobotoFlexExpressive
+    val fontFamilyOption: FontFamilyOption = FontFamilyOption.Geist
 )
 
 enum class FontSize {
@@ -20,5 +20,6 @@ enum class FontFamilyOption {
     SystemDefault,
     RobotoFlex,
     RobotoFlexExpressive,
-    Inter
+    Inter,
+    Geist
 }

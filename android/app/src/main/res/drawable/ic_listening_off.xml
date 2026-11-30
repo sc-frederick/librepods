@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Listening mode Off: the same head-and-shoulders figure as the other mode icons, with no sound around it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M100,44a34,34 0,1 1,0 68a34,34 0,1 1,0 -68z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M36,176c0,-34 28,-56 64,-56s64,22 64,56z" />
+</vector>

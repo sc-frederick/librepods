@@ -49,6 +49,7 @@ import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.IconStyle
 import me.kavishdevar.librepods.data.app.LibrePodsHazeBlurStyle
+import me.kavishdevar.librepods.presentation.design.typography.GeistTypography
 import me.kavishdevar.librepods.presentation.design.typography.InterTypography
 import me.kavishdevar.librepods.presentation.design.typography.RobotoFlexExpressiveTypography
 import me.kavishdevar.librepods.presentation.design.typography.RobotoFlexTypography
@@ -229,11 +230,18 @@ fun LibrePodsTheme(
     fontSettings: FontSettings = FontSettings(),
     content: @Composable () -> Unit
 ) {
+    // This fork offers Material and One UI only. Anyone who had the Apple design
+    // selected gets Material; the Apple code stays so upstream merges stay simple.
+    val design = if (design.system == DesignSystem.Apple) {
+        design.copy(system = DesignSystem.Material, iconStyle = IconStyle.Material)
+    } else design
+
     val typography = when(fontSettings.fontFamilyOption) {
         FontFamilyOption.SystemDefault -> Typography()
         FontFamilyOption.RobotoFlex -> RobotoFlexTypography
         FontFamilyOption.RobotoFlexExpressive -> RobotoFlexExpressiveTypography
         FontFamilyOption.Inter -> InterTypography
+        FontFamilyOption.Geist -> GeistTypography
     }
 
     CompositionLocalProvider(
