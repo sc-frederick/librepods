@@ -8,6 +8,7 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -32,6 +33,7 @@ import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -50,6 +52,11 @@ class BLEManager(
 ) {
     companion object {
         private const val TAG = "BLEManager"
+
+        private val SCREEN_OFF_GRACE = 10.seconds
+        private const val SCREEN_OFF_REPORT_DELAY_MS = 10_000L
+        private const val START_WINDOW_MS = 30_000L
+        private const val MAX_STARTS_PER_WINDOW = 4
     }
 
     private val bluetoothAdapter: BluetoothAdapter? by lazy {
@@ -60,26 +67,39 @@ class BLEManager(
     private val caseAddressByPublicMac = mutableMapOf<MacAddress, MutableSet<MacAddress>>()
     private val rejectedRandomMac = mutableSetOf<MacAddress>()
 
-    private var flushJob: Job? = null
-
     private val lastSeenMap = mutableMapOf<MacAddress, Long>()
     private var connectionTimeoutJob: Job? = null
 
-    init {
-        startTimeoutChecker()
-    }
+    /**
+     * The scan the radio runs. While the screen is off nothing needs adverts within half a
+     * second, so the radio scans at its lowest duty cycle and holds results for seconds at a
+     * time instead of waking the phone twice a second.
+     */
+    private data class ScanProfile(val scanMode: Int, val reportDelay: Long, val flush: Boolean)
 
-    private val timeoutDuration = 5.seconds
+    private val lock = Any()
+    private var wanted = false
+    private var screenOn = true
+    private var running: ScanProfile? = null
+    private var flushJob: Job? = null
+    private var applyJob: Job? = null
+    private val recentStarts = ArrayDeque<Long>()
+
+    /** Long enough that a device isn't declared gone between two batches of the running scan. */
+    private val timeoutDuration: Duration
+        get() = maxOf(5.seconds, (running?.reportDelay ?: 0L).milliseconds * 3)
 
     private fun startTimeoutChecker() {
+        if (connectionTimeoutJob?.isActive == true) return
         connectionTimeoutJob = scope.launch {
             while (isActive) {
                 delay(timeoutDuration / 2)
                 val currentTime = System.currentTimeMillis()
+                val timeoutMillis = timeoutDuration.inWholeMilliseconds
 
                 getDevices().values.forEach { device ->
                     val lastSeen = lastSeenMap[device.macAddress] ?: 0L
-                    if (lastSeen > 0 && currentTime - lastSeen > timeoutDuration.inWholeMilliseconds) {
+                    if (lastSeen > 0 && currentTime - lastSeen > timeoutMillis) {
                         when (device) {
                             is AppleDevice -> {
                                 if (device.connectionState.value == ConnectionState.AVAILABLE) {
@@ -105,9 +125,92 @@ class BLEManager(
         override fun onBatchScanResults(results: List<ScanResult?>?) {
             results?.filterNotNull()?.forEach { processScanResult(it) }
         }
+
+        override fun onScanFailed(errorCode: Int) {
+            if (errorCode == SCAN_FAILED_ALREADY_STARTED) return
+            // Includes "scanning too frequently": Android refuses scans for the rest of its
+            // 30 second window, so try again once the window has passed.
+            Log.e(TAG, "BLE scan failed ($errorCode), retrying in ${START_WINDOW_MS / 1000}s")
+            synchronized(lock) {
+                flushJob?.cancel()
+                running = null
+            }
+            scheduleApply(START_WINDOW_MS.milliseconds)
+        }
     }
 
     fun start() {
+        synchronized(lock) { wanted = true }
+        startTimeoutChecker()
+        scheduleApply(Duration.ZERO)
+    }
+
+    fun stop() {
+        synchronized(lock) {
+            wanted = false
+            applyJob?.cancel()
+            stopScan()
+        }
+        connectionTimeoutJob?.cancel()
+    }
+
+    /**
+     * Switches between the fast scan (screen on: proximity card, live battery in the app) and
+     * the low-power one. Turning the screen off waits a little, so glancing at the lock screen
+     * doesn't restart the scan twice.
+     */
+    fun setScreenOn(on: Boolean) {
+        synchronized(lock) {
+            if (screenOn == on) return
+            screenOn = on
+        }
+        scheduleApply(if (on) Duration.ZERO else SCREEN_OFF_GRACE)
+    }
+
+    private fun scheduleApply(after: Duration) {
+        synchronized(lock) {
+            applyJob?.cancel()
+            applyJob = scope.launch {
+                delay(after)
+                delay(startBudgetWait())
+                applyProfile()
+            }
+        }
+    }
+
+    /** Android silently stops delivering results to an app that starts more than 5 scans in 30 s. */
+    private fun startBudgetWait(): Duration = synchronized(lock) {
+        val now = SystemClock.elapsedRealtime()
+        while (recentStarts.isNotEmpty() && now - recentStarts.first() >= START_WINDOW_MS) {
+            recentStarts.removeFirst()
+        }
+        if (recentStarts.size < MAX_STARTS_PER_WINDOW) Duration.ZERO
+        else (recentStarts.first() + START_WINDOW_MS - now).milliseconds
+    }
+
+    private fun desiredProfile(): ScanProfile =
+        if (screenOn) {
+            ScanProfile(scanMode, reportDelay, flush = reportDelay > 0)
+        } else {
+            val batching = bluetoothAdapter?.isOffloadedScanBatchingSupported == true
+            ScanProfile(
+                ScanSettings.SCAN_MODE_LOW_POWER,
+                if (batching) SCREEN_OFF_REPORT_DELAY_MS else 0L,
+                flush = false,
+            )
+        }
+
+    private fun applyProfile() {
+        synchronized(lock) {
+            if (!wanted) return
+            val profile = desiredProfile()
+            if (profile == running) return
+            stopScan()
+            startScan(profile)
+        }
+    }
+
+    private fun startScan(profile: ScanProfile) {
         val bleScanner = bluetoothAdapter?.bluetoothLeScanner
         if (bleScanner == null) {
             Log.w(TAG, "error starting BLE scanner: not available")
@@ -115,11 +218,11 @@ class BLEManager(
         }
 
         val scanSettings = ScanSettings.Builder()
-            .setScanMode(scanMode)
+            .setScanMode(profile.scanMode)
             .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
-            .setReportDelay(reportDelay)
+            .setReportDelay(profile.reportDelay)
             .build()
 
         val budsFilter = ScanFilter.Builder()
@@ -138,35 +241,41 @@ class BLEManager(
             )
             .build()
 
+        recentStarts.addLast(SystemClock.elapsedRealtime())
         try {
             bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
-            Log.i(TAG, "started BLE scan: mode=${scanMode}, delay=${reportDelay}")
         } catch (e: Exception) {
-            if (e.message?.contains("too frequently") == true) {
-                scope.launch {
-                    delay(5.seconds)
-                    start()
-                }
-            } else {
-                Log.e(TAG, "error starting BLE scan", e)
-            }
+            Log.e(TAG, "error starting BLE scan, retrying in ${START_WINDOW_MS / 1000}s", e)
+            scheduleApply(START_WINDOW_MS.milliseconds)
+            return
         }
+        running = profile
+        Log.i(TAG, "started BLE scan: mode=${profile.scanMode}, delay=${profile.reportDelay}, screenOn=$screenOn")
 
-        flushJob = scope.launch {
-            while (isActive) {
-                delay(reportDelay.milliseconds)
-                try {
-                    bleScanner.flushPendingScanResults(scanCallback)
-                } catch (e: Exception) {
-                    Log.e(TAG, "error flushing pending scan results", e)
+        // The new scan may hold its first results for a whole batch; don't time devices out
+        // against the old cadence meanwhile.
+        val now = System.currentTimeMillis()
+        lastSeenMap.replaceAll { _, lastSeen -> if (lastSeen > 0) now else lastSeen }
+
+        if (profile.flush) {
+            flushJob = scope.launch {
+                while (isActive) {
+                    delay(profile.reportDelay.milliseconds)
+                    try {
+                        bleScanner.flushPendingScanResults(scanCallback)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "error flushing pending scan results", e)
+                    }
                 }
             }
         }
     }
 
-    fun stop() {
+    private fun stopScan() {
         flushJob?.cancel()
-        connectionTimeoutJob?.cancel()
+        flushJob = null
+        if (running == null) return
+        running = null
         val bleScanner = bluetoothAdapter?.bluetoothLeScanner ?: return
         try {
             bleScanner.stopScan(scanCallback)
@@ -187,15 +296,13 @@ class BLEManager(
     }
 
     fun updateScanMode(scanMode: Int) {
-        stop()
-        this.scanMode = scanMode
-        start()
+        synchronized(lock) { this.scanMode = scanMode }
+        scheduleApply(Duration.ZERO)
     }
 
     fun updateReportDelay(reportDelay: Long) {
-        stop()
-        this.reportDelay = reportDelay
-        start()
+        synchronized(lock) { this.reportDelay = reportDelay }
+        scheduleApply(Duration.ZERO)
     }
 
     private fun processScanResult(result: ScanResult) {
