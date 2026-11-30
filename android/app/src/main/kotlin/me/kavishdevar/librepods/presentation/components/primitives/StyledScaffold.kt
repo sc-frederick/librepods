@@ -95,6 +95,7 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.navigation.LocalIsCurrentEntry
+import me.kavishdevar.librepods.presentation.navigation.LocalScreenInTransition
 import me.kavishdevar.librepods.presentation.navigation.LocalSharedTransitionScope
 import me.kavishdevar.librepods.presentation.navigation.LocalTransitionProgress
 
@@ -132,26 +133,27 @@ fun StyledScaffold(
 
     val screenCutoutShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = bottomRadius, bottomEnd = bottomRadius)
 
+    // The drop shadow and the rounded screen corners only show while the screen slides over
+    // the one below it. At rest the screen fills the display, so skip both: a full-screen
+    // shadow and clip on every frame is wasted work.
+    val inTransition = LocalScreenInTransition.current
+    val shadowColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Color.Black else Color.Gray
+    val screenEdge = Modifier.graphicsLayer {
+        val sliding = inTransition()
+        shadowElevation = if (sliding) 36.dp.toPx() else 0f
+        shape = screenCutoutShape
+        clip = sliding
+        ambientShadowColor = shadowColor
+        spotShadowColor = shadowColor
+    }
+
     when (design.system) {
         DesignSystem.Material -> {
             Scaffold(
                 containerColor = LocalSurfaces.current.page,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
-                    .then(
-                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Black,
-                            spotColor = Color.Black
-                        ) else Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Gray,
-                            spotColor = Color.Gray
-                        )
-                    )
-                    .clip(screenCutoutShape),
+                    .then(screenEdge),
                 topBar = {
                     AnimatedVisibility(
                         visible = visible,
@@ -208,8 +210,8 @@ fun StyledScaffold(
                             ) else Modifier
                         )
                         .fillMaxSize()
-                        .hazeSource(hazeState)
-                        .clip(screenCutoutShape)
+                        // Only the blurred top bar reads this source.
+                        .then(if (design.blurTopBarInMaterial) Modifier.hazeSource(hazeState) else Modifier)
                 ) {
                     content(paddingValues.calculateTopPadding(), paddingValues.calculateBottomPadding())
                 }
@@ -222,20 +224,7 @@ fun StyledScaffold(
                 containerColor = pageColor,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
-                    .then(
-                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Black,
-                            spotColor = Color.Black
-                        ) else Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Gray,
-                            spotColor = Color.Gray
-                        )
-                    )
-                    .clip(screenCutoutShape)
+                    .then(screenEdge)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 topBar = {
                     AnimatedVisibility(
@@ -270,7 +259,6 @@ fun StyledScaffold(
                             ) else Modifier
                         )
                         .fillMaxSize()
-                        .hazeSource(hazeState)
                 ) {
                     content(0.dp, paddingValues.calculateBottomPadding())
                 }
