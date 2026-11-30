@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.presentation.navigation
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -125,9 +126,11 @@ private fun <T : Any> SwipeBackSceneContent(
         direction
     ) {
         if (direction == Direction.Forward) {
+            // Decelerate into place: the screen moves most in the first frames, so the
+            // navigation reads as immediate.
             animatedOffset.animateTo(
                 0f,
-                tween(220)
+                tween(220, easing = LinearOutSlowInEasing)
             ) {
                 transitionProgress = (value / screenWidthPx).coerceIn(0f, 1f)
             }

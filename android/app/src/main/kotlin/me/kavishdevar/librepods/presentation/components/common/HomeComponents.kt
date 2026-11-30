@@ -129,7 +129,7 @@ fun RingGauge(ring: BatteryRing, size: Dp = 88.dp) {
     val arcColor = if (low) amber else ink
     val progress by animateFloatAsState(
         targetValue = (level ?: 0) / 100f,
-        animationSpec = tween(400, easing = FastOutSlowInEasing),
+        animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "battery"
     )
 
