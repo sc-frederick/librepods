@@ -44,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -136,6 +138,10 @@ fun HearingAidAdjustmentsScreen(
                 initialized.value
             )
         }
+            // Skip the values just read from the AirPods; only send changes. Writing them back
+            // would also collapse per-ear tone and noise reduction to the left ear's values.
+            .filter { it[8] as Boolean }
+            .drop(1)
             .debounce(300.milliseconds)
             .collect { values ->
                 val isInitialized = values[8] as Boolean

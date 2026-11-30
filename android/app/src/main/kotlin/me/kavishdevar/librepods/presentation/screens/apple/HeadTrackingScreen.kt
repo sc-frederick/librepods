@@ -82,6 +82,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
@@ -326,6 +327,7 @@ fun HeadTrackingScreen(
 
                 LaunchedEffect(sliderValue) {
                     snapshotFlow { sliderValue.floatValue }
+                        .drop(1) // only apply changes; setting the interval restarts head tracking
                         .debounce(100.milliseconds)
                         .collect { value ->
                             viewModel.setHeadTrackingInterval(value.toInt().milliseconds)

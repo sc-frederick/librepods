@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -196,6 +197,7 @@ fun UpdateHearingTestScreen(
                     )
                 }
                     .filterNotNull()
+                    .drop(1) // skip the values just read from the AirPods; only send changes
                     .debounce(300.milliseconds)
                     .collect { settings ->
                         hearingAidSettings.value = settings
