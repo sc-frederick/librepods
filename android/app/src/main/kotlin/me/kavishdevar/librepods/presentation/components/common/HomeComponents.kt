@@ -18,6 +18,15 @@
 
 package me.kavishdevar.librepods.presentation.components.common
 
+import me.kavishdevar.librepods.presentation.icons.AirPodsGlyph
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
@@ -85,14 +94,24 @@ import me.kavishdevar.librepods.presentation.icons.LocalIcons
 /** Below this, a battery reads as low: amber arc, amber number and the word "Low". */
 const val LOW_BATTERY_THRESHOLD = 20
 
+enum class BatteryPart { Left, Right, Case, Headset }
+
+enum class Whereabouts { InEar, InCase, Out }
+
 data class BatteryRing(
+    val part: BatteryPart,
     @StringRes val label: Int,
     /** 0..100, or null when that part isn't reachable right now. */
     val level: Int?,
     val charging: Boolean = false,
+    /** Where a bud is, when the AirPods report it; null for the case or when unknown. */
+    val whereabouts: Whereabouts? = null,
+    /** Silhouette of this model's part, from [AirPodsGlyphs]. */
+    val glyph: AirPodsGlyph? = null,
+) {
     /** The case is drawn as a rounded square, like the case itself. */
-    val caseShaped: Boolean = false,
-)
+    val caseShaped: Boolean get() = part == BatteryPart.Case
+}
 
 /** Amber that keeps 4.5:1 on the page in both themes. */
 @Composable
@@ -100,11 +119,12 @@ private fun lowColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFF0B75A) else Color(0xFF8F5B00)
 
 /**
- * Battery for each part of the AirPods: buds as circles, the case as a rounded
- * square. Ink on the page; the accent is saved for the controls below.
+ * Battery for each part of the AirPods: a filled silhouette of the bud or case
+ * inside an ink ring, the percentage underneath. [background] is the color
+ * behind the rings; the silhouettes' details are cut out in it.
  */
 @Composable
-fun BatteryRings(rings: List<BatteryRing>, modifier: Modifier = Modifier) {
+fun BatteryRings(rings: List<BatteryRing>, background: Color, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -113,20 +133,26 @@ fun BatteryRings(rings: List<BatteryRing>, modifier: Modifier = Modifier) {
         rings.forEachIndexed { i, ring ->
             // The buds read as a pair; the case stands a little apart.
             if (i > 0) Spacer(Modifier.width(if (ring.caseShaped) 24.dp else 8.dp))
-            RingGauge(ring)
+            RingGauge(ring, background)
         }
     }
 }
 
 @Composable
-fun RingGauge(ring: BatteryRing, size: Dp = 88.dp) {
+fun RingGauge(ring: BatteryRing, background: Color, size: Dp = 88.dp) {
     val level = ring.level?.takeIf { it in 0..100 }
+    val missing = level == null
     val low = level != null && level < LOW_BATTERY_THRESHOLD && !ring.charging
+    val dark = background.luminance() < 0.5f
     val ink = MaterialTheme.colorScheme.onSurface
     val track = ink.copy(alpha = 0.12f)
     val missingTrack = ink.copy(alpha = 0.32f)
     val amber = lowColor()
     val arcColor = if (low) amber else ink
+    // White silhouettes on dark backgrounds, ink on light ones, like the system widgets.
+    val glyphBody = if (dark) Color.White else ink
+    val glyphTip = if (dark) Color(0xFFC4C7D2) else lerp(ink, background, 0.38f)
+    val chargingLed = if (dark) Color(0xFF6DD58C) else Color(0xFF1B8A3C)
     val progress by animateFloatAsState(
         targetValue = (level ?: 0) / 100f,
         animationSpec = tween(300, easing = FastOutSlowInEasing),
@@ -136,28 +162,32 @@ fun RingGauge(ring: BatteryRing, size: Dp = 88.dp) {
     val label = stringResource(ring.label)
     val spoken = buildString {
         append(label).append(", ")
-        if (level == null) append(stringResource(R.string.not_connected)) else append("$level%")
+        if (missing) append(stringResource(R.string.not_connected)) else append("$level%")
         if (ring.charging) append(", ").append(stringResource(R.string.charging))
         if (low) append(", ").append(stringResource(R.string.low))
+        when (ring.whereabouts) {
+            Whereabouts.InEar -> append(", ").append(stringResource(R.string.in_ear))
+            Whereabouts.InCase -> append(", ").append(stringResource(R.string.in_case))
+            else -> {}
+        }
     }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }
+        modifier = Modifier
+            .width(size)
+            .clearAndSetSemantics { contentDescription = spoken }
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = 6.dp.toPx()
+                val strokePx = 8.dp.toPx()
                 val inset = strokePx / 2
-                val shape = if (ring.caseShaped) {
-                    roundedSquareFromTop(Rect(Offset(inset, inset), Size(this.size.width - strokePx, this.size.height - strokePx)), cornerFraction = 0.32f)
-                } else {
-                    circleFromTop(Rect(Offset(inset, inset), Size(this.size.width - strokePx, this.size.height - strokePx)))
-                }
-                if (level == null) {
+                val bounds = Rect(Offset(inset, inset), Size(this.size.width - strokePx, this.size.height - strokePx))
+                val shape = if (ring.caseShaped) roundedSquareFromTop(bounds, cornerFraction = 0.32f) else circleFromTop(bounds)
+                if (missing) {
                     drawPath(
                         shape, missingTrack,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 5.dp.toPx())))
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx())))
                     )
                 } else {
                     drawPath(shape, track, style = Stroke(width = strokePx))
@@ -169,39 +199,104 @@ fun RingGauge(ring: BatteryRing, size: Dp = 88.dp) {
                     }
                 }
             }
-            if (level == null) {
-                Text("–", style = MaterialTheme.typography.headlineSmall, color = missingTrack)
-            } else {
+            val glyphAlpha = if (missing) 0.16f else 1f
+            ring.glyph?.let { glyph ->
+                // Buds ~52dp tall, the case and headset ~50dp wide, centred in the ring.
+                val glyphModifier = if (glyph.height > glyph.width) {
+                    Modifier.height(52.dp).width(52.dp * (glyph.width / glyph.height))
+                } else {
+                    Modifier.width(50.dp).height(50.dp * (glyph.height / glyph.width))
+                }
+                AirPodsGlyphView(
+                    glyph = glyph,
+                    body = glyphBody, tip = glyphTip, cut = background,
+                    led = if (ring.charging) chargingLed else background,
+                    modifier = glyphModifier.alpha(glyphAlpha)
+                )
+            }
+            if (ring.charging && !missing) {
+                // Bolt badge on the top of the ring, ringed in the background color.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = (-7).dp)
+                        .size(30.dp)
+                        .background(background, CircleShape)
+                        .padding(3.dp)
+                        .background(ink, CircleShape)
+                ) {
+                    Icon(LocalIcons.current.Bolt, contentDescription = null, tint = background, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        // The number and its percent sign as one unit: proportional figures and a
+        // fixed gap, so the sign sits the same distance from every number.
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.padding(top = 6.dp)
+        ) {
+            val numberColor = when {
+                missing -> MaterialTheme.colorScheme.onSurfaceVariant
+                low -> amber
+                else -> ink
+            }
+            Text(
+                text = if (missing) "–" else level.toString(),
+                style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.5).sp),
+                fontWeight = FontWeight.Normal,
+                color = numberColor,
+                modifier = Modifier.alignByBaseline()
+            )
+            if (!missing) {
+                Spacer(Modifier.width(1.dp))
                 Text(
-                    text = buildAnnotatedString {
-                        append(level.toString())
-                        withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                            append("%")
-                        }
-                    },
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", letterSpacing = (-0.5).sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (low) amber else ink,
+                    text = "%",
+                    style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.sp),
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alignByBaseline()
                 )
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 8.dp)
-        ) {
-            if (ring.charging) {
-                Icon(LocalIcons.current.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(2.dp))
-            }
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (low) {
-                Text(
-                    " " + stringResource(R.string.low),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = amber
-                )
-            }
+        // One short status word instead of Left / Right / Case: where each part is.
+        val status = when {
+            missing -> stringResource(R.string.not_connected)
+            low -> stringResource(R.string.low)
+            ring.whereabouts == Whereabouts.InEar -> stringResource(R.string.in_ear)
+            ring.whereabouts == Whereabouts.InCase -> stringResource(R.string.in_case)
+            else -> ""
+        }
+        Text(
+            text = status,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (low) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (low) amber else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+private class ParsedGlyph(val body: Path, val tip: Path, val cut: Path, val led: Path)
+
+private fun parse(d: String): Path = if (d.isBlank()) Path() else PathParser().parsePathString(d).toPath()
+
+private val parsedGlyphs = HashMap<AirPodsGlyph, ParsedGlyph>()
+
+private fun AirPodsGlyph.parsed(): ParsedGlyph =
+    parsedGlyphs.getOrPut(this) { ParsedGlyph(parse(body), parse(tip), parse(cut), parse(led)) }
+
+/** A filled AirPods silhouette: the tip a shade lighter, details cut out in the background color. */
+@Composable
+private fun AirPodsGlyphView(glyph: AirPodsGlyph, body: Color, tip: Color, cut: Color, led: Color, modifier: Modifier) {
+    val paths = remember(glyph) { glyph.parsed() }
+    Canvas(modifier) {
+        val s = size.width / glyph.width
+        scale(s, s, pivot = Offset.Zero) {
+            drawPath(paths.tip, tip)
+            drawPath(paths.body, body)
+            drawPath(paths.cut, cut)
+            drawPath(paths.led, led)
         }
     }
 }

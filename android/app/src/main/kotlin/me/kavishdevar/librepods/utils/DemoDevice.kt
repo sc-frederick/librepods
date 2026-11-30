@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.utils
 
+import me.kavishdevar.librepods.core.devices.DeviceComponentState
+import me.kavishdevar.librepods.core.devices.DeviceComponent
+import me.kavishdevar.librepods.core.devices.ComponentStatus
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.SharedPreferences
@@ -68,8 +71,14 @@ object DemoDevice {
                 caseLidOpen = false,
                 battery = setOf(
                     Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                    Battery(BatteryComponent.RIGHT, 79, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                    Battery(BatteryComponent.RIGHT, 79, BatteryStatus.CHARGING, BatterySource.AACP, now),
                     Battery(BatteryComponent.CASE, 64, BatteryStatus.CHARGING, BatterySource.AACP, now),
+                ),
+                // Left bud in an ear, right bud charging in the case: the split state
+                // the home screen has to read well.
+                componentState = setOf(
+                    DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
+                    DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.IN_CASE),
                 ),
                 controlStates = mapOf(
                     // 0x02 = noise cancellation
