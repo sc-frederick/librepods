@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.components.common
 
+import me.kavishdevar.librepods.presentation.icons.AirPodsGlyph
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
@@ -105,6 +106,8 @@ data class BatteryRing(
     val charging: Boolean = false,
     /** Where a bud is, when the AirPods report it; null for the case or when unknown. */
     val whereabouts: Whereabouts? = null,
+    /** Silhouette of this model's part, from [AirPodsGlyphs]. */
+    val glyph: AirPodsGlyph? = null,
 ) {
     /** The case is drawn as a rounded square, like the case itself. */
     val caseShaped: Boolean get() = part == BatteryPart.Case
@@ -197,15 +200,18 @@ fun RingGauge(ring: BatteryRing, background: Color, size: Dp = 88.dp) {
                 }
             }
             val glyphAlpha = if (missing) 0.16f else 1f
-            when (ring.part) {
-                BatteryPart.Case -> CaseGlyph(
-                    body = glyphBody, cut = background, led = if (ring.charging) chargingLed else background,
-                    modifier = Modifier.width(50.dp).height(39.dp).alpha(glyphAlpha)
-                )
-                else -> BudGlyph(
-                    mirrored = ring.part == BatteryPart.Right,
+            ring.glyph?.let { glyph ->
+                // Buds ~52dp tall, the case and headset ~50dp wide, centred in the ring.
+                val glyphModifier = if (glyph.height > glyph.width) {
+                    Modifier.height(52.dp).width(52.dp * (glyph.width / glyph.height))
+                } else {
+                    Modifier.width(50.dp).height(50.dp * (glyph.height / glyph.width))
+                }
+                AirPodsGlyphView(
+                    glyph = glyph,
                     body = glyphBody, tip = glyphTip, cut = background,
-                    modifier = Modifier.width(39.dp).height(52.dp).alpha(glyphAlpha)
+                    led = if (ring.charging) chargingLed else background,
+                    modifier = glyphModifier.alpha(glyphAlpha)
                 )
             }
             if (ring.charging && !missing) {
@@ -271,35 +277,26 @@ fun RingGauge(ring: BatteryRing, background: Color, size: Dp = 88.dp) {
     }
 }
 
-// AirPods Pro silhouettes, drawn on a 48x64 (bud) and 64x50 (case) grid.
-private val budTip = PathParser().parsePathString("M31 15.5c5.5-2.6 11.6 1 13 7.6 1.3 6.3-1.6 12.6-6.4 13.6-4.6 1-8.8-2.2-11-6.7z").toPath()
-private val budBody = PathParser().parsePathString("M20 4C10.6 4 5 10.6 5 18.5c0 3.7 1.3 6.8 3.3 9.2V55.5a5.75 5.75 0 0 0 11.5 0V34.8c1 .15 2 .2 3 .2 8.8 0 15.2-6.2 15.2-15.2C38 10.5 30.5 4 20 4Z").toPath()
-private val budMesh = PathParser().parsePathString("M11.3 11.9c1.7-2.7 4.5-4.5 7.9-5.1.9-.16 1.7.45 1.8 1.3.1.8-.4 1.5-1.2 1.7-2.5.55-4.5 1.9-5.8 3.9-.45.7-1.4.9-2.1.5-.8-.5-1.05-1.5-.6-2.3Z").toPath()
+private class ParsedGlyph(val body: Path, val tip: Path, val cut: Path, val led: Path)
 
-@Composable
-private fun BudGlyph(mirrored: Boolean, body: Color, tip: Color, cut: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val s = size.width / 48f
-        withTransform({
-            if (mirrored) scale(-1f, 1f, pivot = center)
-            scale(s, s, pivot = Offset.Zero)
-        }) {
-            drawPath(budTip, tip)
-            drawPath(budBody, body)
-            drawPath(budMesh, cut)
-            drawRoundRect(cut, topLeft = Offset(10.7f, 37f), size = Size(1.7f, 13f), cornerRadius = CornerRadius(0.85f))
-        }
-    }
-}
+private fun parse(d: String): Path = if (d.isBlank()) Path() else PathParser().parsePathString(d).toPath()
 
+private val parsedGlyphs = HashMap<AirPodsGlyph, ParsedGlyph>()
+
+private fun AirPodsGlyph.parsed(): ParsedGlyph =
+    parsedGlyphs.getOrPut(this) { ParsedGlyph(parse(body), parse(tip), parse(cut), parse(led)) }
+
+/** A filled AirPods silhouette: the tip a shade lighter, details cut out in the background color. */
 @Composable
-private fun CaseGlyph(body: Color, cut: Color, led: Color, modifier: Modifier) {
+private fun AirPodsGlyphView(glyph: AirPodsGlyph, body: Color, tip: Color, cut: Color, led: Color, modifier: Modifier) {
+    val paths = remember(glyph) { glyph.parsed() }
     Canvas(modifier) {
-        val s = size.width / 64f
+        val s = size.width / glyph.width
         scale(s, s, pivot = Offset.Zero) {
-            drawRoundRect(body, topLeft = Offset(3f, 4f), size = Size(58f, 42f), cornerRadius = CornerRadius(15f))
-            drawLine(cut, Offset(3.3f, 17.5f), Offset(60.7f, 17.5f), strokeWidth = 1.6f)
-            drawCircle(led, radius = 2.2f, center = Offset(32f, 25f))
+            drawPath(paths.tip, tip)
+            drawPath(paths.body, body)
+            drawPath(paths.cut, cut)
+            drawPath(paths.led, led)
         }
     }
 }

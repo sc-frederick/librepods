@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.presentation.icons.airPodsGlyphSet
+import me.kavishdevar.librepods.presentation.icons.AirPodsGlyphs
+import me.kavishdevar.librepods.presentation.icons.AirPodsGlyphSet
 import me.kavishdevar.librepods.presentation.components.common.Whereabouts
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
 import me.kavishdevar.librepods.core.devices.ComponentStatus
@@ -194,7 +197,7 @@ fun DeviceListScreen(
                         )
                     }
 
-                    val rings = batteryRings(spec.components.map { it.type }, appleState.battery, appleState.componentState, connected)
+                    val rings = batteryRings(spec.components.map { it.type }, appleState.battery, appleState.componentState, connected, airPodsGlyphSet(appleMetadata.model))
                     if (design.system == DesignSystem.OneUI) {
                         BatteryRings(
                             rings,
@@ -290,7 +293,9 @@ private fun batteryRings(
     battery: Set<Battery>,
     componentState: Set<DeviceComponentState>,
     connected: Boolean,
+    glyphs: AirPodsGlyphSet,
 ): List<BatteryRing> {
+    fun glyph(id: String?) = id?.let { AirPodsGlyphs[it] }
     fun of(type: BatteryComponent) = battery.firstOrNull { it.component == type }
         ?.takeIf { connected && it.status != BatteryStatus.DISCONNECTED && it.level in 0..100 }
     fun where(component: DeviceComponent, charging: Boolean): Whereabouts? =
@@ -306,14 +311,14 @@ private fun batteryRings(
         when (part) {
             DeviceComponent.LEFT -> of(BatteryComponent.LEFT).let {
                 val charging = it?.status == BatteryStatus.CHARGING
-                BatteryRing(BatteryPart.Left, R.string.left, it?.level, charging, where(DeviceComponent.LEFT, charging))
+                BatteryRing(BatteryPart.Left, R.string.left, it?.level, charging, where(DeviceComponent.LEFT, charging), glyph(glyphs.left))
             }
             DeviceComponent.RIGHT -> of(BatteryComponent.RIGHT).let {
                 val charging = it?.status == BatteryStatus.CHARGING
-                BatteryRing(BatteryPart.Right, R.string.right, it?.level, charging, where(DeviceComponent.RIGHT, charging))
+                BatteryRing(BatteryPart.Right, R.string.right, it?.level, charging, where(DeviceComponent.RIGHT, charging), glyph(glyphs.right))
             }
-            DeviceComponent.CASE -> of(BatteryComponent.CASE).let { BatteryRing(BatteryPart.Case, R.string.case_label, it?.level, it?.status == BatteryStatus.CHARGING) }
-            DeviceComponent.HEADSET -> of(BatteryComponent.HEADSET).let { BatteryRing(BatteryPart.Headset, R.string.airpods_headset, it?.level, it?.status == BatteryStatus.CHARGING) }
+            DeviceComponent.CASE -> of(BatteryComponent.CASE).let { BatteryRing(BatteryPart.Case, R.string.case_label, it?.level, it?.status == BatteryStatus.CHARGING, glyph = glyph(glyphs.case)) }
+            DeviceComponent.HEADSET -> of(BatteryComponent.HEADSET).let { BatteryRing(BatteryPart.Headset, R.string.airpods_headset, it?.level, it?.status == BatteryStatus.CHARGING, glyph = glyph(glyphs.headset)) }
         }
     }
 }
