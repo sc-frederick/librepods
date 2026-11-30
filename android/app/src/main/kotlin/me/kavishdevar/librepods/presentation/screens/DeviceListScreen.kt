@@ -1,5 +1,9 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.presentation.components.common.Whereabouts
+import me.kavishdevar.librepods.core.devices.DeviceComponentState
+import me.kavishdevar.librepods.core.devices.ComponentStatus
+import me.kavishdevar.librepods.presentation.components.common.BatteryPart
 import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import me.kavishdevar.librepods.presentation.components.common.ListeningModeOption
 import me.kavishdevar.librepods.presentation.components.common.ListeningModeChips
@@ -190,16 +194,17 @@ fun DeviceListScreen(
                         )
                     }
 
-                    val rings = batteryRings(spec.components.map { it.type }, appleState.battery, connected)
+                    val rings = batteryRings(spec.components.map { it.type }, appleState.battery, appleState.componentState, connected)
                     if (design.system == DesignSystem.OneUI) {
                         BatteryRings(
                             rings,
+                            background = LocalSurfaces.current.card,
                             modifier = Modifier
                                 .background(LocalSurfaces.current.card, RoundedCornerShape(26.dp))
                                 .padding(vertical = 16.dp)
                         )
                     } else {
-                        BatteryRings(rings, modifier = Modifier.padding(vertical = 8.dp))
+                        BatteryRings(rings, background = LocalSurfaces.current.page, modifier = Modifier.padding(vertical = 8.dp))
                     }
 
                     if (!connected) {
@@ -283,17 +288,32 @@ fun DeviceListScreen(
 private fun batteryRings(
     components: List<DeviceComponent>,
     battery: Set<Battery>,
+    componentState: Set<DeviceComponentState>,
     connected: Boolean,
 ): List<BatteryRing> {
     fun of(type: BatteryComponent) = battery.firstOrNull { it.component == type }
         ?.takeIf { connected && it.status != BatteryStatus.DISCONNECTED && it.level in 0..100 }
+    fun where(component: DeviceComponent, charging: Boolean): Whereabouts? =
+        when (componentState.firstOrNull { it.component == component }?.status) {
+            ComponentStatus.IN_EAR -> Whereabouts.InEar
+            ComponentStatus.IN_CASE -> Whereabouts.InCase
+            ComponentStatus.OUT_OF_EAR -> Whereabouts.Out
+            // Not reported: a charging bud can only be in the case.
+            else -> if (charging) Whereabouts.InCase else null
+        }
     val parts = components.ifEmpty { listOf(DeviceComponent.LEFT, DeviceComponent.RIGHT, DeviceComponent.CASE) }
     return parts.map { part ->
         when (part) {
-            DeviceComponent.LEFT -> of(BatteryComponent.LEFT).let { BatteryRing(R.string.left, it?.level, it?.status == BatteryStatus.CHARGING) }
-            DeviceComponent.RIGHT -> of(BatteryComponent.RIGHT).let { BatteryRing(R.string.right, it?.level, it?.status == BatteryStatus.CHARGING) }
-            DeviceComponent.CASE -> of(BatteryComponent.CASE).let { BatteryRing(R.string.case_label, it?.level, it?.status == BatteryStatus.CHARGING, caseShaped = true) }
-            DeviceComponent.HEADSET -> of(BatteryComponent.HEADSET).let { BatteryRing(R.string.airpods_headset, it?.level, it?.status == BatteryStatus.CHARGING) }
+            DeviceComponent.LEFT -> of(BatteryComponent.LEFT).let {
+                val charging = it?.status == BatteryStatus.CHARGING
+                BatteryRing(BatteryPart.Left, R.string.left, it?.level, charging, where(DeviceComponent.LEFT, charging))
+            }
+            DeviceComponent.RIGHT -> of(BatteryComponent.RIGHT).let {
+                val charging = it?.status == BatteryStatus.CHARGING
+                BatteryRing(BatteryPart.Right, R.string.right, it?.level, charging, where(DeviceComponent.RIGHT, charging))
+            }
+            DeviceComponent.CASE -> of(BatteryComponent.CASE).let { BatteryRing(BatteryPart.Case, R.string.case_label, it?.level, it?.status == BatteryStatus.CHARGING) }
+            DeviceComponent.HEADSET -> of(BatteryComponent.HEADSET).let { BatteryRing(BatteryPart.Headset, R.string.airpods_headset, it?.level, it?.status == BatteryStatus.CHARGING) }
         }
     }
 }
