@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -229,6 +230,10 @@ fun BatteryOverview(
     val right = readings.firstOrNull { it.part == BatteryPart.Right }
     val case = readings.firstOrNull { it.part == BatteryPart.Case }
     val headset = readings.firstOrNull { it.part == BatteryPart.Headset }
+
+    // The home screen counts as fully drawn once the battery is on screen. The
+    // system logs it ("Fully drawn") and uses it to tune app startup.
+    ReportDrawn()
 
     Column(modifier.fillMaxWidth()) {
         when {
