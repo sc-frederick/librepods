@@ -81,6 +81,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import kotlin.math.floor
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +140,9 @@ fun ListeningModeChips(
                 )
                 val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 val name = stringResource(option.label)
+                val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                val labelFit = remember(name, labelStyle, LocalDensity.current, LocalLayoutDirection.current,
+                    LocalFontFamilyResolver.current, LocaleList.current) { ChipLabelFit() }
                 Row(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -165,17 +177,60 @@ fun ListeningModeChips(
                         Text(
                             text = name,
                             color = content,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
+                            style = labelStyle,
                             maxLines = 1,
                             softWrap = false,
                             // Already announced through the chip's description.
                             modifier = Modifier.clearAndSetSemantics { },
-                            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp),
+                            autoSize = labelFit,
                         )
                     }
                 }
             }
         }
+    }
+}
+
+// StepBased searches in physical pixels, including at non-linear accessibility
+// font scales. A no-wrap, clipped label has a single natural width for each
+// probe size, so its layout can be reused as the available width animates.
+private class ChipLabelFit : TextAutoSize {
+    private val thresholds = mutableMapOf<TextUnit, TextLayoutResult>()
+    private var lastHeight = -1
+
+    override fun equals(other: Any?) = this === other
+    override fun hashCode() = System.identityHashCode(this)
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        if (lastHeight != constraints.maxHeight) {
+            thresholds.clear()
+            lastHeight = constraints.maxHeight
+        }
+
+        fun fits(pixels: Float): Boolean {
+            val size = pixels.toSp()
+            val cached = thresholds[size]
+            val probe = if (cached != null && !cached.multiParagraph.intrinsics.hasStaleResolvedFonts) {
+                cached
+            } else {
+                performLayout(Constraints(maxHeight = constraints.maxHeight), text, size).also {
+                    thresholds[size] = it
+                }
+            }
+            return !probe.didOverflowHeight && probe.multiParagraph.width <= constraints.maxWidth
+        }
+
+        val minimum = 11.sp.toPx()
+        val maximum = 15.sp.toPx()
+        val step = 0.25.sp.toPx()
+        var low = minimum
+        var high = maximum
+        while (high - low >= step) {
+            val mid = (low + high) / 2
+            if (fits(mid)) low = mid else high = mid
+        }
+        val lowerStep = minimum + floor((low - minimum) / step) * step
+        val next = lowerStep + step
+        return (if (next <= maximum && fits(next)) next else lowerStep).toSp()
     }
 }
