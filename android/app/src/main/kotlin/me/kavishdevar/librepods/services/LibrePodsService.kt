@@ -100,8 +100,12 @@ class LibrePodsService: Service() {
 
     private val binder = LocalBinder()
 
-    private val _devices = MutableStateFlow<Map<MacAddress, Device<*, *, *>>>(emptyMap())
-    val devices = _devices.asStateFlow()
+    private val _devices: MutableStateFlow<Map<MacAddress, Device<*, *, *>>>
+        get() = (application as LibrePodsApplication).devicesFlow
+    val devices
+        get() = (application as LibrePodsApplication).devices
+
+    private val attachedDevices = mutableSetOf<MacAddress>()
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -480,11 +484,18 @@ class LibrePodsService: Service() {
     private fun loadDevices() {
         val bluetoothAdapter = getSystemService(BluetoothManager::class.java).adapter
         val bondedDevices = bluetoothAdapter.bondedDevices
+        val notificationManager = getSystemService(NotificationManager::class.java)
 
         bondedDevices.forEach { bluetoothDevice ->
-            val device = createDevice(bluetoothDevice)
+            val mac = MacAddress(bluetoothDevice.address)
+            val preloaded = _devices.value[mac]
+            val device = if (preloaded != null) {
+                attachPreloadedDevice(preloaded, bluetoothDevice)
+                preloaded
+            } else {
+                createDevice(bluetoothDevice)
+            }
             if (device != null) {
-                val notificationManager = getSystemService(NotificationManager::class.java)
                 val channel = NotificationChannel(
                     "device_${device.macAddress}",
                     "Device ${device.metadata.value.name}",
@@ -496,12 +507,16 @@ class LibrePodsService: Service() {
             }
         }
 
-        if (DemoDevice.isEnabled(getSharedPreferences("settings", MODE_PRIVATE))) {
-            val demo = DemoDevice.create(this, bluetoothAdapter)
-            _devices.update { it + (demo.macAddress to demo) }
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (DemoDevice.isEnabled(prefs)) {
+            val demo = (_devices.value.values.firstOrNull {
+                it.macAddress.value == "02:00:00:DE:40:01"
+            } as? AppleDevice) ?: DemoDevice.create(this, bluetoothAdapter).also { created ->
+                _devices.update { it + (created.macAddress to created) }
+            }
             // The demo's battery never changes, so nothing else would fill the widget.
             updateWidgets()
-            if (DemoDevice.showsPopup(getSharedPreferences("settings", MODE_PRIVATE))) {
+            if (DemoDevice.showsPopup(prefs)) {
                 proximityCardWindow.show(
                     name = demo.metadata.value.name,
                     batteries = demo.state.value.battery,
@@ -510,6 +525,37 @@ class LibrePodsService: Service() {
                 )
             }
         }
+    }
+
+    private fun attachPreloadedDevice(
+        device: Device<*, *, *>,
+        bluetoothDevice: BluetoothDevice,
+    ) {
+        if (!attachedDevices.add(device.macAddress)) return
+
+        if (device is AppleDevice) {
+            val magicKeys = device.state.value.magicKeys
+            magicKeys[MagicKeyType.IRK]?.let { irk ->
+                irkMap[device.macAddress] = irk
+                bleManager.updateIrkMap(irkMap)
+            }
+            magicKeys[MagicKeyType.ENC_KEY]?.let { encKey ->
+                encKeyMap[device.macAddress] = encKey
+                bleManager.updateEncKeyMap(encKeyMap)
+            }
+
+            serviceCoroutineScope.launch {
+                observeAppleState(device)
+                observeAppleSettings(device)
+                observeAppleMetadata(device)
+                observeAppleMicrophoneFrames(device)
+            }
+        }
+
+        if (isAclConnected(bluetoothDevice)) {
+            connectInBackground(device)
+        }
+        observeConnectionState(device)
     }
 
     private val bluetoothReceiver = object : BroadcastReceiver() {
@@ -688,7 +734,10 @@ class LibrePodsService: Service() {
         // open AACP now, off the calling thread.
         if (device != null && connectNow) connectInBackground(device)
 
-        if (device != null) observeConnectionState(device)
+        if (device != null) {
+            attachedDevices.add(device.macAddress)
+            observeConnectionState(device)
+        }
 
         return device
     }
