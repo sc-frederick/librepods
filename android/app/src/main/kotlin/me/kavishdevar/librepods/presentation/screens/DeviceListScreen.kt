@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -196,6 +197,15 @@ fun DeviceListScreen(
                         design.system == DesignSystem.OneUI -> 4.dp
                         else -> 12.dp
                     }
+                    // With one device the name is the top bar title, and the gap below the
+                    // bar is sized for the battery. Draw the status up into that gap, and
+                    // give back the same height so the battery stays where it was. Material's
+                    // bar is short and draws over the content, so the status moves less there.
+                    val statusLift = when {
+                        devices.size > 1 -> 0.dp
+                        design.system == DesignSystem.OneUI -> 32.dp
+                        else -> 8.dp
+                    }
                     val glyphSet = airPodsGlyphSet(appleMetadata.model)
                     val readings = batteryReadings(spec.components.map { it.type }, appleState.battery, appleState.componentState, glyphSet, connected)
                     // One line under the device name: where the buds are.
@@ -204,7 +214,15 @@ fun DeviceListScreen(
                             text = stringResource(status),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = statusInset)
+                            modifier = Modifier
+                                .padding(horizontal = statusInset)
+                                .layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    val lift = statusLift.roundToPx()
+                                    layout(placeable.width, (placeable.height - lift).coerceAtLeast(0)) {
+                                        placeable.place(0, -lift)
+                                    }
+                                }
                         )
                     }
                     val pairGlyph = glyphSet.pair?.let { AirPodsGlyphs[it] }
