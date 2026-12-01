@@ -14,8 +14,9 @@ import me.kavishdevar.librepods.database.app.AppStateDao
 import me.kavishdevar.librepods.database.app.AppStateEntity
 
 class AppDataRepository(
-    private val settingsDao: AppSettingsDao,
-    private val stateDao: AppStateDao,
+    private val settingsDaoProvider: () -> AppSettingsDao,
+    private val stateDaoProvider: () -> AppStateDao,
+    skipInitialLoad: Boolean = false,
 ) {
     private val initialized = CompletableDeferred<Unit>()
 
@@ -23,7 +24,7 @@ class AppDataRepository(
         initialized.await()
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     private val _settings = MutableStateFlow(AppSettingsEntity())
     val settings: StateFlow<AppSettingsEntity> = _settings.asStateFlow()
@@ -32,10 +33,14 @@ class AppDataRepository(
     val state: StateFlow<AppStateEntity> = _state.asStateFlow()
 
     init {
-        scope.launch {
-            _settings.value = settingsDao.get() ?: AppSettingsEntity()
-            _state.value = stateDao.get() ?: AppStateEntity()
+        if (skipInitialLoad) {
             initialized.complete(Unit)
+        } else {
+            scope.launch {
+                _settings.value = settingsDaoProvider().get() ?: AppSettingsEntity()
+                _state.value = stateDaoProvider().get() ?: AppStateEntity()
+                initialized.complete(Unit)
+            }
         }
     }
 
@@ -47,7 +52,7 @@ class AppDataRepository(
         _settings.value = newSettings
 
         scope.launch {
-            settingsDao.upsert(newSettings)
+            settingsDaoProvider().upsert(newSettings)
         }
     }
 
@@ -59,7 +64,7 @@ class AppDataRepository(
         _state.value = newState
 
         scope.launch {
-            stateDao.upsert(newState)
+            stateDaoProvider().upsert(newState)
         }
     }
 

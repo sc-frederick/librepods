@@ -31,11 +31,26 @@ import me.kavishdevar.librepods.utils.XposedServiceHolder
 import me.kavishdevar.librepods.utils.XposedState
 
 class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener, DefaultLifecycleObserver {
-    lateinit var database: LibrePodsDatabase
-        private set
+    val database: LibrePodsDatabase by lazy {
+        Room.databaseBuilder(
+            applicationContext,
+            LibrePodsDatabase::class.java,
+            "librepods.db"
+        ).build()
+    }
+
+    private val hasExistingDatabase by lazy {
+        getDatabasePath("librepods.db").exists()
+    }
 
     val appleRepository by lazy { AppleRepository(database.appleDao()) }
-    val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
+    val appDataRepository by lazy {
+        AppDataRepository(
+            settingsDaoProvider = { database.appSettingsDao() },
+            stateDaoProvider = { database.appStateDao() },
+            skipInitialLoad = !hasExistingDatabase,
+        )
+    }
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 
     val recordingRepository by lazy { RecordingRepository(applicationContext) }
@@ -69,16 +84,12 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
         System.loadLibrary("hiddenapi")
 
-        database = Room.databaseBuilder(
-            applicationContext,
-            LibrePodsDatabase::class.java,
-            "librepods.db"
-        ).build()
-
         XposedServiceHelper.registerListener(this)
 
-        runBlocking(Dispatchers.IO) {
-            appDataRepository.awaitInitialized()
+        if (hasExistingDatabase) {
+            runBlocking(Dispatchers.IO) {
+                appDataRepository.awaitInitialized()
+            }
         }
 
         islandWindow = IslandWindow(applicationContext, appDataRepository.settings.value)
