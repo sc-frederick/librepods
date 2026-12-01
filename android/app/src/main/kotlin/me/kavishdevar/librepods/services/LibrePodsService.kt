@@ -383,11 +383,21 @@ class LibrePodsService: Service() {
                     )
 
                     device.loadInitialState(
-                        state = AppleState().copy(
-                            capabilities = cache.capabilities,
-                            magicKeys = cache.magicKeys,
-                            controlStates = cache.controlStates,
-                        ),
+                        // Keep what BLE already knows (ears, case, batteries). Resetting the ears
+                        // reads to observeAppleState as the buds being taken out, which pauses
+                        // playback and can drop the audio profiles as the AirPods connect.
+                        state = { live ->
+                            AppleState().copy(
+                                capabilities = cache.capabilities,
+                                magicKeys = cache.magicKeys,
+                                controlStates = cache.controlStates,
+                                state = live.state,
+                                caseLidOpen = live.caseLidOpen,
+                                componentState = live.componentState,
+                                battery = live.battery,
+                                primaryComponent = live.primaryComponent,
+                            )
+                        },
                         settings = settings,
                         metadata = metadata
                     )

@@ -75,6 +75,13 @@ class AppleDevice(
         _metadata.value = metadata
     }
 
+    /** Like the other overload, but builds the state from the live one in a single update. */
+    fun loadInitialState(state: (AppleState) -> AppleState, settings: AppleSettings, metadata: AppleMetadata) {
+        _state.update(state)
+        _settings.value = settings
+        _metadata.value = metadata
+    }
+
     // exists because audio processing is done by Service and other parts use Device as source of truth for microphone state and I didn't want to make whole updateState public
     fun updateMicrophoneState(
         transform: (MicrophoneState) -> MicrophoneState
