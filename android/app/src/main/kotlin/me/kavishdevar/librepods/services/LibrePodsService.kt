@@ -63,6 +63,9 @@ import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.presentation.components.common.LOW_BATTERY_THRESHOLD
+import androidx.annotation.StringRes
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
@@ -475,6 +478,8 @@ class LibrePodsService: Service() {
         if (DemoDevice.isEnabled(getSharedPreferences("settings", MODE_PRIVATE))) {
             val demo = DemoDevice.create(this, bluetoothAdapter)
             _devices.update { it + (demo.macAddress to demo) }
+            // The demo's battery never changes, so nothing else would fill the widget.
+            updateWidgets()
             if (DemoDevice.showsPopup(getSharedPreferences("settings", MODE_PRIVATE))) {
                 proximityCardWindow.show(
                     name = demo.metadata.value.name,
@@ -1318,38 +1323,27 @@ class LibrePodsService: Service() {
             val caseBattery =
                 device?.state?.value?.battery?.find { it.component == BatteryComponent.CASE }
 
-            it.setTextViewText(R.id.left_battery_widget, leftBattery?.let {
-                "${it.level}%"
-            } ?: "")
-            it.setProgressBar(
-                R.id.left_battery_progress, 100, leftBattery?.level ?: 0, false
-            )
-            it.setViewVisibility(
-                R.id.left_charging_icon,
-                if (leftBattery?.status == BatteryStatus.CHARGING || leftBattery?.status == BatteryStatus.OPTIMIZED_CHARGING) View.VISIBLE else View.GONE
-            )
-
-            it.setTextViewText(R.id.right_battery_widget, rightBattery?.let {
-                "${it.level}%"
-            } ?: "")
-            it.setProgressBar(
-                R.id.right_battery_progress, 100, rightBattery?.level ?: 0, false
-            )
-            it.setViewVisibility(
-                R.id.right_charging_icon,
-                if (rightBattery?.status == BatteryStatus.CHARGING || rightBattery?.status == BatteryStatus.OPTIMIZED_CHARGING) View.VISIBLE else View.GONE
-            )
-
-            it.setTextViewText(R.id.case_battery_widget, caseBattery?.let {
-                "${it.level}%"
-            } ?: "")
-            it.setProgressBar(
-                R.id.case_battery_progress, 100, caseBattery?.level ?: 0, false
-            )
-            it.setViewVisibility(
-                R.id.case_charging_icon,
-                if (caseBattery?.status == BatteryStatus.CHARGING || caseBattery?.status == BatteryStatus.OPTIMIZED_CHARGING) View.VISIBLE else View.GONE
-            )
+            // Left, Case, Right as rings in the accent color, red at 20% or below unless
+            // charging. A part that isn't reporting shows a dash; the case is hidden then.
+            fun part(battery: Battery?, @StringRes label: Int, container: Int, text: Int, progress: Int, badge: Int, hideWhenMissing: Boolean) {
+                val level = battery?.takeIf { b -> b.status != BatteryStatus.DISCONNECTED && b.level in 1..100 }?.level
+                val charging = battery?.status == BatteryStatus.CHARGING || battery?.status == BatteryStatus.OPTIMIZED_CHARGING
+                val low = level != null && level <= LOW_BATTERY_THRESHOLD && !charging
+                it.setViewVisibility(container, if (level == null && hideWhenMissing) View.GONE else View.VISIBLE)
+                it.setTextViewText(text, level?.let { l -> "$l%" } ?: "–")
+                it.setProgressBar(progress, 100, level ?: 0, false)
+                it.setColorStateList(progress, "setProgressTintList", if (low) R.color.battery_widget_low else R.color.battery_widget_ring)
+                it.setViewVisibility(badge, if (charging && level != null) View.VISIBLE else View.GONE)
+                it.setContentDescription(container, buildList {
+                    add(getString(label))
+                    add(level?.let { l -> "$l%" } ?: getString(R.string.not_connected))
+                    if (charging) add(getString(R.string.charging))
+                    if (low) add(getString(R.string.low))
+                }.joinToString(", "))
+            }
+            part(leftBattery, R.string.left, R.id.left_battery_widget_container, R.id.left_battery_widget, R.id.left_battery_progress, R.id.left_charging_icon, hideWhenMissing = false)
+            part(rightBattery, R.string.right, R.id.right_battery_widget_container, R.id.right_battery_widget, R.id.right_battery_progress, R.id.right_charging_icon, hideWhenMissing = false)
+            part(caseBattery, R.string.case_label, R.id.case_battery_widget_container, R.id.case_battery_widget, R.id.case_battery_progress, R.id.case_charging_icon, hideWhenMissing = device != null)
 
             it.setViewVisibility(
                 R.id.phone_battery_widget_container,
