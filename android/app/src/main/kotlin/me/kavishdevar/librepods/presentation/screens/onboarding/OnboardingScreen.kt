@@ -21,12 +21,16 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import me.kavishdevar.librepods.presentation.components.common.WelcomeRing
+import me.kavishdevar.librepods.presentation.icons.AirPodsGlyphs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -155,51 +159,50 @@ fun OnboardingScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    // One family, two sizes: a quiet lead-in and the name. No
-                                    // stretched or slanted display face, and no second accent colour.
-                                    Text(
-                                        text = stringResource(R.string.welcome_to_appname),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
+                                    // The app's own mark carries the screen: the home screen's battery
+                                    // ring at hero size, then the name. No lead-in line above it.
+                                    WelcomeRing(
+                                        glyph = AirPodsGlyphs["AIRPODS_PRO_2_PAIR"],
+                                        background = MaterialTheme.colorScheme.surfaceContainer,
                                     )
+                                    Spacer(modifier = Modifier.height(30.dp))
                                     Text(
                                         text = stringResource(R.string.app_name),
+                                        modifier = Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.displayMedium.copy(
                                             fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = (-1).sp,
+                                            letterSpacing = (-1.5).sp,
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         textAlign = TextAlign.Center,
                                     )
-                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
                                     Text(
-                                        text = stringResource(R.string.app_description),
+                                        text = stringResource(R.string.welcome_tagline),
                                         modifier = Modifier.padding(horizontal = 32.dp),
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
-                                    Spacer(modifier = Modifier.height(64.dp))
-                                    FilledTonalIconButton(
+                                    Spacer(modifier = Modifier.height(36.dp))
+                                    Button(
                                         onClick = {
                                             animationScope.launch {
                                                 pagerState.animateScrollToPage(1)
                                             }
                                         },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .size(
-                                                IconButtonDefaults.largeContainerSize(
-                                                    IconButtonDefaults.IconButtonWidthOption.Wide
-                                                )
-                                            ),
-                                        shape = IconButtonDefaults.largeRoundShape
+                                        modifier = Modifier.height(56.dp),
+                                        contentPadding = PaddingValues(horizontal = 26.dp),
                                     ) {
+                                        Text(
+                                            text = stringResource(R.string.get_started),
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
                                         Icon(
                                             Icons.AutoMirrored.Default.ArrowForward,
-                                            contentDescription = "forward",
-                                            modifier = Modifier.size(IconButtonDefaults.largeIconSize),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
                                 }

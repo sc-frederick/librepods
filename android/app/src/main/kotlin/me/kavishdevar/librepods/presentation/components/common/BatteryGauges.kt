@@ -43,6 +43,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -571,6 +574,58 @@ private fun LevelRing(
                 modifier = Modifier
                     .size(DpSize(inner * glyphBox.width, inner * glyphBox.height))
                     .alpha(if (missing) 0.38f else 1f)
+            )
+        }
+    }
+}
+
+/**
+ * The home screen's battery ring at hero size, for the welcome page. The track and the
+ * both-buds glyph are there from the first frame; the accent arc sweeps in once.
+ * Decorative, so it is hidden from TalkBack. [background] is the color behind it.
+ */
+@Composable
+fun WelcomeRing(
+    glyph: AirPodsGlyph?,
+    background: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 188.dp,
+    stroke: Dp = 14.dp,
+) {
+    val accent = levelColor(low = false)
+    val track = trackColor()
+    val sweep = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        sweep.animateTo(0.82f, tween(durationMillis = 900, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(size)
+            .clearAndSetSemantics { }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val strokePx = stroke.toPx()
+            val radius = (this.size.minDimension - strokePx) / 2
+            drawCircle(track, radius = radius, style = Stroke(strokePx))
+            // Read in the draw phase: the sweep redraws the ring without recomposing it.
+            val degrees = 360f * sweep.value
+            if (degrees > 0f) {
+                drawArc(
+                    accent, startAngle = -90f, sweepAngle = degrees, useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius), size = Size(radius * 2, radius * 2),
+                    style = Stroke(strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+        if (glyph != null) {
+            GlyphCanvas(
+                listOf(glyph),
+                body = MaterialTheme.colorScheme.onSurface,
+                tip = MaterialTheme.colorScheme.onSurfaceVariant,
+                cut = background,
+                led = background,
+                modifier = Modifier.size(DpSize(size * 0.56f, size * 0.42f))
             )
         }
     }
