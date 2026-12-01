@@ -51,7 +51,13 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 object DemoDevice {
     const val PREF_KEY = "debug_demo_device"
 
-    /** Optional string preference: "low" (every part under 20%) or "missing" (right bud out of range). */
+    /**
+     * Optional string preference picking the battery state to show:
+     * unset: left bud in an ear, right bud charging in the case (the split view);
+     * "matched": both buds in ears at nearly the same level (the combined view);
+     * "low": every part at 20% or below; "missing": right bud out of range;
+     * "nocase": no case data; "max": AirPods Max.
+     */
     const val SCENARIO_KEY = "debug_demo_scenario"
     private const val MAC = "02:00:00:DE:40:01"
 
@@ -73,39 +79,8 @@ object DemoDevice {
                 isLocallyConnected = true,
                 state = AccessoryState.Music,
                 caseLidOpen = false,
-                battery = when (scenario) {
-                    "low" -> setOf(
-                        Battery(BatteryComponent.LEFT, 12, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                        Battery(BatteryComponent.RIGHT, 9, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                        Battery(BatteryComponent.CASE, 17, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                    )
-                    "missing" -> setOf(
-                        Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                        Battery(BatteryComponent.RIGHT, 0, BatteryStatus.DISCONNECTED, BatterySource.AACP, now),
-                        Battery(BatteryComponent.CASE, 64, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                    )
-                    else -> setOf(
-                        Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                        Battery(BatteryComponent.RIGHT, 79, BatteryStatus.CHARGING, BatterySource.AACP, now),
-                        Battery(BatteryComponent.CASE, 64, BatteryStatus.CHARGING, BatterySource.AACP, now),
-                    )
-                },
-                // Default: left bud in an ear, right bud charging in the case, the split
-                // state the home screen has to read well.
-                componentState = when (scenario) {
-                    "low" -> setOf(
-                        DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
-                        DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.IN_EAR),
-                    )
-                    "missing" -> setOf(
-                        DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
-                        DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.DISCONNECTED),
-                    )
-                    else -> setOf(
-                        DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
-                        DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.IN_CASE),
-                    )
-                },
+                battery = demoBattery(scenario, now),
+                componentState = demoPlacement(scenario),
                 controlStates = mapOf(
                     // 0x02 = noise cancellation
                     ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(0x02),
@@ -113,9 +88,9 @@ object DemoDevice {
             ),
             settings = AppleSettings(),
             metadata = AppleMetadata(
-                name = "Demo AirPods Pro",
-                model = AirPodsModel.AIRPODS_PRO_2_USBC,
-                modelName = "AirPods Pro 2 (USB-C)",
+                name = if (scenario == "max") "Demo AirPods Max" else "Demo AirPods Pro",
+                model = if (scenario == "max") AirPodsModel.AIRPODS_MAX_USBC else AirPodsModel.AIRPODS_PRO_2_USBC,
+                modelName = if (scenario == "max") "AirPods Max (USB-C)" else "AirPods Pro 2 (USB-C)",
                 modelNumber = "A3047",
                 manufacturer = "Apple Inc.",
                 serialNumber = "DEMO0000001",
@@ -124,5 +99,40 @@ object DemoDevice {
             )
         )
         return device
+    }
+
+    private fun demoBattery(scenario: String?, now: Long): Set<Battery> {
+        fun b(part: BatteryComponent, level: Int, status: BatteryStatus = BatteryStatus.NOT_CHARGING) =
+            Battery(part, level, status, BatterySource.AACP, now)
+        return when (scenario) {
+            "matched" -> setOf(b(BatteryComponent.LEFT, 80), b(BatteryComponent.RIGHT, 78), b(BatteryComponent.CASE, 64))
+            "low" -> setOf(b(BatteryComponent.LEFT, 12), b(BatteryComponent.RIGHT, 9), b(BatteryComponent.CASE, 17))
+            "missing" -> setOf(
+                b(BatteryComponent.LEFT, 82),
+                b(BatteryComponent.RIGHT, 0, BatteryStatus.DISCONNECTED),
+                b(BatteryComponent.CASE, 64),
+            )
+            "nocase" -> setOf(
+                b(BatteryComponent.LEFT, 70),
+                b(BatteryComponent.RIGHT, 67),
+                b(BatteryComponent.CASE, 0, BatteryStatus.DISCONNECTED),
+            )
+            "max" -> setOf(b(BatteryComponent.HEADSET, 85))
+            else -> setOf(
+                b(BatteryComponent.LEFT, 82),
+                b(BatteryComponent.RIGHT, 79, BatteryStatus.CHARGING),
+                b(BatteryComponent.CASE, 64, BatteryStatus.CHARGING),
+            )
+        }
+    }
+
+    private fun demoPlacement(scenario: String?): Set<DeviceComponentState> {
+        fun c(part: DeviceComponent, status: ComponentStatus) = DeviceComponentState(part, status)
+        return when (scenario) {
+            "matched", "low", "nocase" -> setOf(c(DeviceComponent.LEFT, ComponentStatus.IN_EAR), c(DeviceComponent.RIGHT, ComponentStatus.IN_EAR))
+            "missing" -> setOf(c(DeviceComponent.LEFT, ComponentStatus.IN_EAR), c(DeviceComponent.RIGHT, ComponentStatus.DISCONNECTED))
+            "max" -> emptySet()
+            else -> setOf(c(DeviceComponent.LEFT, ComponentStatus.IN_EAR), c(DeviceComponent.RIGHT, ComponentStatus.IN_CASE))
+        }
     }
 }
