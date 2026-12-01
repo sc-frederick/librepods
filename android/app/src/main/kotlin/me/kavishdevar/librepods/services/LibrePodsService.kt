@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanSettings
@@ -544,10 +545,26 @@ class LibrePodsService: Service() {
         }
 
         registerReceiver(bluetoothReceiver, intentFilter, RECEIVER_EXPORTED)
+        registerReceiver(
+            adapterStateReceiver,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            RECEIVER_NOT_EXPORTED
+        )
     }
 
     fun unregisterBluetoothReceivers() {
         unregisterReceiver(bluetoothReceiver)
+        unregisterReceiver(adapterStateReceiver)
+    }
+
+    // Turning Bluetooth off drops our BLE scan, and nothing starts it again when it comes back.
+    private val adapterStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent) {
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_ON -> bleManager.onBluetoothStateChanged(true)
+                BluetoothAdapter.STATE_OFF -> bleManager.onBluetoothStateChanged(false)
+            }
+        }
     }
 
     private fun createDevice(

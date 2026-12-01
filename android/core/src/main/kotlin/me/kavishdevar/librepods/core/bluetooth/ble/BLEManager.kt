@@ -286,6 +286,23 @@ class BLEManager(
         }
     }
 
+    /**
+     * Android drops every scan when Bluetooth turns off. Forget it then, or applyProfile() takes
+     * the dead scan for the one it wants and never starts another; scan again once it is back on.
+     */
+    fun onBluetoothStateChanged(on: Boolean) {
+        if (on) {
+            scheduleApply(Duration.ZERO)
+            return
+        }
+        synchronized(lock) {
+            applyJob?.cancel()
+            flushJob?.cancel()
+            flushJob = null
+            running = null
+        }
+    }
+
     fun updateIrkMap(irkMap: Map<MacAddress, ByteArray>) {
         this.irkMap = irkMap
         rejectedRandomMac.clear()
