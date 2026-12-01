@@ -171,7 +171,12 @@ class AppleDevice(
         success
     }
 
-    override fun disconnect() {
+    /**
+     * Takes the connect lock too: the UI disconnects off the service's connection lane, and a
+     * disconnect landing while connect() runs would close the new socket and then be overwritten
+     * by CONNECTED, leaving a device that looks connected with no socket.
+     */
+    override fun disconnect() = synchronized(connectLock) {
         _state.update {
             it.copy(
                 lastDisconnected = System.currentTimeMillis()
