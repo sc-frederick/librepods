@@ -33,11 +33,22 @@ data class AirPodsGlyph(
     val led: String,
 )
 
+/**
+ * Glyph ids for one model. [pair] is both buds as one drawing for the combined
+ * ring; the *Small ids are simplified variants for 20 to 28 dp. Any of them can
+ * be missing: callers fall back to [left] and [right] side by side, or to the
+ * full-size glyph.
+ */
 data class AirPodsGlyphSet(
     val left: String? = null,
     val right: String? = null,
     val case: String? = null,
     val headset: String? = null,
+    val pair: String? = null,
+    val leftSmall: String? = null,
+    val rightSmall: String? = null,
+    val caseSmall: String? = null,
+    val headsetSmall: String? = null,
 )
 
 val AirPodsGlyphs: Map<String, AirPodsGlyph> = mapOf(
