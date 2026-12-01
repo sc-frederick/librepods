@@ -123,10 +123,13 @@ class IslandWindow(
                 windowManager.removeView(view)
             }
         }
+        // The old view's composition is only disposed when its lifecycle is destroyed.
+        lifecycleOwner?.stop()
 
         setupComposeView()
 
-        if (composeView?.parent == null) {
+        // Only bring back an island that was showing; a closed one waits for show().
+        if (islandState != IslandState.CLOSE && composeView?.parent == null) {
             val params = createLayoutParams(islandState)
             try {
                 lifecycleOwner?.start()
@@ -240,7 +243,8 @@ class IslandWindow(
 
         islandState = forcedState?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
 
-        if (!keepOpen) resetTimer()
+        // An auto-close left from an earlier show() must not close an island asked to stay open.
+        if (keepOpen) autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) } else resetTimer()
     }
 
     private fun updateWindowParams(state: IslandState) {
@@ -394,6 +398,8 @@ private class IslandLifecycleOwner: LifecycleOwner, ViewModelStoreOwner, SavedSt
     }
 
     fun stop() {
+        // Never started (the view was never shown) or already stopped.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
