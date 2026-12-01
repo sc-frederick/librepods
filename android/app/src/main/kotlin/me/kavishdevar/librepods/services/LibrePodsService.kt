@@ -228,10 +228,12 @@ class LibrePodsService: Service() {
                 }
             } else {
                 if (isCallRinging) {
+                    // The call was answered or ended some other way. Stop listening even if the
+                    // buds are out now: a nod or shake later must not end the call in progress.
+                    isCallRinging = false
                     _devices.value.values.firstOrNull { device ->
                         device is AppleDevice &&
-                        device.connectionState.value == ConnectionState.CONNECTED &&
-                        device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }
+                        device.connectionState.value == ConnectionState.CONNECTED
                     }?.let { device ->
                         (device as AppleDevice).stopHeadTracking()
                     }
