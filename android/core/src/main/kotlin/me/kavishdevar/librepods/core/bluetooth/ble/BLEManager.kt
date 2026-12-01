@@ -177,6 +177,12 @@ class BLEManager(
         }
     }
 
+    /** Android drops every scan when Bluetooth turns off; scan again once it is back on. */
+    fun onBluetoothStateChanged(on: Boolean) {
+        flushJob?.cancel()
+        if (on) start()
+    }
+
     fun updateIrkMap(irkMap: Map<MacAddress, ByteArray>) {
         this.irkMap = irkMap
         rejectedRandomMac.clear()
