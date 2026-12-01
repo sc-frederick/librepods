@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.presentation.navigation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +23,8 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.design.LocalDesign
 
 @Composable
 fun AppNavGraph(
@@ -85,39 +88,51 @@ fun AppNavGraph(
         )
     }
 
-    SharedTransitionLayout {
-        CompositionLocalProvider(
-            LocalSharedTransitionScope provides this,
-        ) {
-            NavDisplay(
-                sharedTransitionScope = this,
-                backStack = backStack,
-                sceneStrategies = listOf(sceneStrategy),
-                onBack = {
-                    if (backStack.size > 1) {
-                        backStack.removeAt(backStack.lastIndex)
-                    }
-                },
-                entryProvider = { screen ->
-                    NavEntry(screen) {
-                        RenderScreenContent(
-                            screen = screen,
-                            backStack = backStack,
-                            backRequests = backRequests,
-                            devices = devices,
-                            appDataRepository = appDataRepository,
-                            recordingRepository = recordingRepository,
-                            heartRateRepository = heartRateRepository,
-                            showReleaseNotes = showReleaseNotes,
-                            updatesShown = updatesShown,
-                            onboardingComplete = onboardingComplete
-                        )
-                    }
-                },
-                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None }
-            )
+    val design = LocalDesign.current
+
+    // SharedTransitionLayout installs a root LookaheadScope (two-pass measure/layout on every
+    // frame and on cold start), but only DesignSystem.Apple uses LocalSharedTransitionScope.
+    val renderNavDisplay: @Composable (SharedTransitionScope?) -> Unit = { sharedTransitionScope ->
+        NavDisplay(
+            sharedTransitionScope = sharedTransitionScope,
+            backStack = backStack,
+            sceneStrategies = listOf(sceneStrategy),
+            onBack = {
+                if (backStack.size > 1) {
+                    backStack.removeAt(backStack.lastIndex)
+                }
+            },
+            entryProvider = { screen ->
+                NavEntry(screen) {
+                    RenderScreenContent(
+                        screen = screen,
+                        backStack = backStack,
+                        backRequests = backRequests,
+                        devices = devices,
+                        appDataRepository = appDataRepository,
+                        recordingRepository = recordingRepository,
+                        heartRateRepository = heartRateRepository,
+                        showReleaseNotes = showReleaseNotes,
+                        updatesShown = updatesShown,
+                        onboardingComplete = onboardingComplete
+                    )
+                }
+            },
+            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None }
+        )
+    }
+
+    if (design.system == DesignSystem.Apple) {
+        SharedTransitionLayout {
+            CompositionLocalProvider(
+                LocalSharedTransitionScope provides this,
+            ) {
+                renderNavDisplay(this)
+            }
         }
+    } else {
+        renderNavDisplay(null)
     }
 }
