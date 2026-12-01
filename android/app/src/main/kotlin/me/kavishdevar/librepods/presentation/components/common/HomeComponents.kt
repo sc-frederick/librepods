@@ -62,6 +62,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,8 +147,15 @@ fun ListeningModeChips(
                     animationSpec = tween(200),
                     label = "chipColor"
                 )
-                val showLabel by remember(width, compact) {
-                    derivedStateOf { width.value > compact + 24.dp }
+                // Whether the name has room. The width changes every frame while a chip
+                // grows; a flow hands composition only the moment it crosses the threshold,
+                // where a derived state would wake the composer on every frame.
+                val threshold = compact + 24.dp
+                var showLabel by remember(width, threshold) {
+                    mutableStateOf(Snapshot.withoutReadObservation { width.value > threshold })
+                }
+                LaunchedEffect(width, threshold) {
+                    snapshotFlow { width.value > threshold }.collect { showLabel = it }
                 }
                 val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 val name = stringResource(option.label)
