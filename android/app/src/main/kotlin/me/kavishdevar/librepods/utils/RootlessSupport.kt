@@ -18,9 +18,15 @@
 
 package me.kavishdevar.librepods.utils
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.core.content.edit
+
+fun isSupported(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT >= 37) return true
+    return isSupported(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
+}
 
 fun isSupported(sharedPreferences: SharedPreferences): Boolean {
     if (Build.VERSION.SDK_INT >= 37) return true
