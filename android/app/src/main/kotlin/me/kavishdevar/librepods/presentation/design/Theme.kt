@@ -51,7 +51,6 @@ import me.kavishdevar.librepods.data.app.IconStyle
 import me.kavishdevar.librepods.data.app.LibrePodsHazeBlurStyle
 import me.kavishdevar.librepods.presentation.design.typography.GeistTypography
 import me.kavishdevar.librepods.presentation.design.typography.InterTypography
-import me.kavishdevar.librepods.presentation.design.typography.RobotoFlexExpressiveTypography
 import me.kavishdevar.librepods.presentation.design.typography.RobotoFlexTypography
 import me.kavishdevar.librepods.presentation.icons.AppleIcons
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
@@ -238,8 +237,9 @@ fun LibrePodsTheme(
 
     val typography = when(fontSettings.fontFamilyOption) {
         FontFamilyOption.SystemDefault -> Typography()
-        FontFamilyOption.RobotoFlex -> RobotoFlexTypography
-        FontFamilyOption.RobotoFlexExpressive -> RobotoFlexExpressiveTypography
+        // The Expressive variant (weight 800-1000, 150% width, slanted) is not part of this
+        // fork's type system. The value stays so stored settings from upstream still load.
+        FontFamilyOption.RobotoFlex, FontFamilyOption.RobotoFlexExpressive -> RobotoFlexTypography
         FontFamilyOption.Inter -> InterTypography
         FontFamilyOption.Geist -> GeistTypography
     }

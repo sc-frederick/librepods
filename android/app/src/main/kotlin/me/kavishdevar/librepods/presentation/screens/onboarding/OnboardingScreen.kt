@@ -36,9 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.Design
@@ -117,8 +119,9 @@ fun OnboardingScreen(
                         titles[index]?.let {
                             Text(
                                 text = it,
-                                style = MaterialTheme.typography.displayMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 24.dp),
+                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -134,23 +137,29 @@ fun OnboardingScreen(
                                             .fillMaxWidth(),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
+                                        // One family, two sizes: a quiet lead-in and the name. No
+                                        // stretched or slanted display face, and no second accent colour.
                                         Text(
                                             text = stringResource(R.string.welcome_to_appname),
-                                            style = MaterialTheme.typography.displayLarge,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                         )
                                         Text(
                                             text = stringResource(R.string.app_name),
-                                            style = MaterialTheme.typography.displayLargeEmphasized,
-                                            color = MaterialTheme.colorScheme.tertiary,
+                                            style = MaterialTheme.typography.displayMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = (-1).sp,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             textAlign = TextAlign.Center,
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(12.dp))
                                         Text(
                                             text = stringResource(R.string.app_description),
-                                            style = MaterialTheme.typography.bodyMediumEmphasized,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 32.dp),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
                                         )
                                         Spacer(modifier = Modifier.height(64.dp))

@@ -127,7 +127,7 @@ fun AppAppearanceSettingsScreen(
                 styledListItem(
                     contentText = stringResource(R.string.roboto_flex),
                     selected = fontSettings.fontFamilyOption == FontFamilyOption.RobotoFlex || fontSettings.fontFamilyOption == FontFamilyOption.RobotoFlexExpressive,
-                    onClick = { onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.RobotoFlexExpressive)) },
+                    onClick = { onFontSettingsChanged(fontSettings.copy(fontFamilyOption = FontFamilyOption.RobotoFlex)) },
                 )
                 styledListItem(
                     contentText = stringResource(R.string.inter),
