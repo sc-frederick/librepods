@@ -40,6 +40,7 @@ import androidx.health.connect.client.records.HeartRateRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,7 +114,10 @@ class LibrePodsService: Service() {
     val irkMap = mutableMapOf<MacAddress, ByteArray>()
     val encKeyMap = mutableMapOf<MacAddress, ByteArray>()
 
-    private val eldDecoder = EldDecoder()
+    // Only needed while recording AirPods microphone audio; creating a MediaCodec in the
+    // constructor does HAL/codec IPC synchronously on the main thread during service startup.
+    private val eldDecoderDelegate = lazy { EldDecoder() }
+    private val eldDecoder by eldDecoderDelegate
 
     private val wavWriters = mutableMapOf<Recording, WavWriter>()
 
@@ -368,6 +372,10 @@ class LibrePodsService: Service() {
         unregisterBluetoothReceivers()
         unregisterReceiver(screenReceiver)
         bleManager.stop()
+        // A microphone collector may still be decoding on IO when onDestroy runs.
+        serviceCoroutineScope.coroutineContext.job.invokeOnCompletion {
+            if (eldDecoderDelegate.isInitialized()) eldDecoder.close()
+        }
         serviceCoroutineScope.cancel("Service stopped")
         super.onDestroy()
     }
