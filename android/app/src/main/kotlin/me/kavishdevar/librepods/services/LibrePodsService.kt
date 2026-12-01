@@ -343,7 +343,7 @@ class LibrePodsService: Service() {
                 LibrePodsIntents.ACTION_CONNECT -> {
                     val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { MacAddress(it) }
                     val device = devices.value[macAddress]
-                    device?.let(::connectInBackground)
+                    device?.also(::ensureAttached)?.let(::connectInBackground)
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
                     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
@@ -398,7 +398,10 @@ class LibrePodsService: Service() {
             return
         }
 
-        val device = devices.value[MacAddress(bluetoothDevice.address)] ?: createDevice(bluetoothDevice)
+        // A device in the shared map may have been loaded at app start, or kept from an earlier
+        // service instance, without this service ever watching it (Bluetooth was off in onCreate).
+        val device = devices.value[MacAddress(bluetoothDevice.address)]?.also(::ensureAttached)
+            ?: createDevice(bluetoothDevice)
 
         if (device == null) {
             Log.d(TAG, "Unsupported device connected: ${bluetoothDevice.address}")
@@ -531,6 +534,20 @@ class LibrePodsService: Service() {
         device: Device<*, *, *>,
         bluetoothDevice: BluetoothDevice,
     ) {
+        if (device.macAddress in attachedDevices) return
+        ensureAttached(device)
+
+        if (isAclConnected(bluetoothDevice)) {
+            connectInBackground(device)
+        }
+    }
+
+    /**
+     * Start this service's observers for a device it did not create itself. The device map
+     * lives on the Application and outlives the service, so every path that takes a device
+     * from it has to pass through here once per service instance.
+     */
+    private fun ensureAttached(device: Device<*, *, *>) {
         if (!attachedDevices.add(device.macAddress)) return
 
         if (device is AppleDevice) {
@@ -552,9 +569,6 @@ class LibrePodsService: Service() {
             }
         }
 
-        if (isAclConnected(bluetoothDevice)) {
-            connectInBackground(device)
-        }
         observeConnectionState(device)
     }
 
@@ -665,7 +679,8 @@ class LibrePodsService: Service() {
                 Log.i(TAG, "Apple device detected: ${bluetoothDevice.address.redactMac()}")
                 connectNow = isConnectedMethod.invoke(bluetoothDevice) as Boolean
                 AppleDevice(
-                    context = this,
+                    // Devices are kept in the Application's map and can outlive this service.
+                    context = applicationContext,
                     bluetoothAdapter = bluetoothAdapter,
                     bluetoothDevice = bluetoothDevice,
                     currentState = if (connectNow) ConnectionState.AVAILABLE else ConnectionState.DISCONNECTED
