@@ -50,6 +50,9 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
  */
 object DemoDevice {
     const val PREF_KEY = "debug_demo_device"
+
+    /** Optional string preference: "low" (every part under 20%) or "missing" (right bud out of range). */
+    const val SCENARIO_KEY = "debug_demo_scenario"
     private const val MAC = "02:00:00:DE:40:01"
 
     fun isEnabled(sharedPreferences: SharedPreferences): Boolean =
@@ -57,6 +60,7 @@ object DemoDevice {
             sharedPreferences.getBoolean(PREF_KEY, false)
 
     fun create(context: Context, adapter: BluetoothAdapter): AppleDevice {
+        val scenario = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(SCENARIO_KEY, null)
         val device = AppleDevice(
             context = context,
             bluetoothAdapter = adapter,
@@ -69,17 +73,39 @@ object DemoDevice {
                 isLocallyConnected = true,
                 state = AccessoryState.Music,
                 caseLidOpen = false,
-                battery = setOf(
-                    Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
-                    Battery(BatteryComponent.RIGHT, 79, BatteryStatus.CHARGING, BatterySource.AACP, now),
-                    Battery(BatteryComponent.CASE, 64, BatteryStatus.CHARGING, BatterySource.AACP, now),
-                ),
-                // Left bud in an ear, right bud charging in the case: the split state
-                // the home screen has to read well.
-                componentState = setOf(
-                    DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
-                    DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.IN_CASE),
-                ),
+                battery = when (scenario) {
+                    "low" -> setOf(
+                        Battery(BatteryComponent.LEFT, 12, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                        Battery(BatteryComponent.RIGHT, 9, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                        Battery(BatteryComponent.CASE, 17, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                    )
+                    "missing" -> setOf(
+                        Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                        Battery(BatteryComponent.RIGHT, 0, BatteryStatus.DISCONNECTED, BatterySource.AACP, now),
+                        Battery(BatteryComponent.CASE, 64, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                    )
+                    else -> setOf(
+                        Battery(BatteryComponent.LEFT, 82, BatteryStatus.NOT_CHARGING, BatterySource.AACP, now),
+                        Battery(BatteryComponent.RIGHT, 79, BatteryStatus.CHARGING, BatterySource.AACP, now),
+                        Battery(BatteryComponent.CASE, 64, BatteryStatus.CHARGING, BatterySource.AACP, now),
+                    )
+                },
+                // Default: left bud in an ear, right bud charging in the case, the split
+                // state the home screen has to read well.
+                componentState = when (scenario) {
+                    "low" -> setOf(
+                        DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
+                        DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.IN_EAR),
+                    )
+                    "missing" -> setOf(
+                        DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
+                        DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.DISCONNECTED),
+                    )
+                    else -> setOf(
+                        DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR),
+                        DeviceComponentState(DeviceComponent.RIGHT, ComponentStatus.IN_CASE),
+                    )
+                },
                 controlStates = mapOf(
                     // 0x02 = noise cancellation
                     ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(0x02),
