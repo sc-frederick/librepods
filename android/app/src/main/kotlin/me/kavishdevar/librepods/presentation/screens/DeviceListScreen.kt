@@ -2,20 +2,12 @@ package me.kavishdevar.librepods.presentation.screens
 
 import me.kavishdevar.librepods.presentation.icons.airPodsGlyphSet
 import me.kavishdevar.librepods.presentation.icons.AirPodsGlyphs
-import me.kavishdevar.librepods.presentation.icons.AirPodsGlyphSet
-import me.kavishdevar.librepods.presentation.components.common.Whereabouts
-import me.kavishdevar.librepods.core.devices.DeviceComponentState
-import me.kavishdevar.librepods.core.devices.ComponentStatus
-import me.kavishdevar.librepods.presentation.components.common.BatteryPart
 import me.kavishdevar.librepods.presentation.design.LocalSurfaces
 import me.kavishdevar.librepods.presentation.components.common.ListeningModeOption
 import me.kavishdevar.librepods.presentation.components.common.ListeningModeChips
-import me.kavishdevar.librepods.presentation.components.common.BatteryRings
-import me.kavishdevar.librepods.presentation.components.common.BatteryRing
-import me.kavishdevar.librepods.core.devices.DeviceComponent
-import me.kavishdevar.librepods.core.devices.BatteryStatus
-import me.kavishdevar.librepods.core.devices.BatteryComponent
-import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.presentation.components.common.BatteryOverview
+import me.kavishdevar.librepods.presentation.components.common.batteryReadings
+import me.kavishdevar.librepods.presentation.components.common.batteryStatusLine
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Button
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -197,17 +190,58 @@ fun DeviceListScreen(
                         )
                     }
 
-                    val rings = batteryRings(spec.components.map { it.type }, appleState.battery, appleState.componentState, connected, airPodsGlyphSet(appleMetadata.model))
+                    // Line the status up with the device name above it: the top bar title
+                    // when there is one device, the name row when there are several.
+                    val statusInset = when {
+                        devices.size > 1 -> 4.dp
+                        design.system == DesignSystem.OneUI -> 4.dp
+                        else -> 12.dp
+                    }
+                    // With one device the name is the top bar title, and the gap below the
+                    // bar is sized for the battery. Draw the status up into that gap, and
+                    // give back the same height so the battery stays where it was. Material's
+                    // bar is short and draws over the content, so the status moves less there.
+                    val statusLift = when {
+                        devices.size > 1 -> 0.dp
+                        design.system == DesignSystem.OneUI -> 32.dp
+                        else -> 8.dp
+                    }
+                    val glyphSet = airPodsGlyphSet(appleMetadata.model)
+                    val readings = batteryReadings(spec.components.map { it.type }, appleState.battery, appleState.componentState, glyphSet, connected)
+                    // One line under the device name: where the buds are.
+                    batteryStatusLine(readings)?.let { status ->
+                        Text(
+                            text = stringResource(status),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(horizontal = statusInset)
+                                .layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    val lift = statusLift.roundToPx()
+                                    layout(placeable.width, (placeable.height - lift).coerceAtLeast(0)) {
+                                        placeable.place(0, -lift)
+                                    }
+                                }
+                        )
+                    }
+                    val pairGlyph = glyphSet.pair?.let { AirPodsGlyphs[it] }
                     if (design.system == DesignSystem.OneUI) {
-                        BatteryRings(
-                            rings,
-                            background = LocalSurfaces.current.card,
+                        BatteryOverview(
+                            readings,
+                            pairGlyph = pairGlyph,
+                            caseContainer = null,
                             modifier = Modifier
                                 .background(LocalSurfaces.current.card, RoundedCornerShape(26.dp))
-                                .padding(vertical = 16.dp)
+                                .padding(horizontal = 20.dp, vertical = 16.dp)
                         )
                     } else {
-                        BatteryRings(rings, background = LocalSurfaces.current.page, modifier = Modifier.padding(vertical = 8.dp))
+                        BatteryOverview(
+                            readings,
+                            pairGlyph = pairGlyph,
+                            caseContainer = LocalSurfaces.current.card,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
 
                     if (!connected) {
@@ -287,41 +321,6 @@ fun DeviceListScreen(
     }
 }
 
-
-private fun batteryRings(
-    components: List<DeviceComponent>,
-    battery: Set<Battery>,
-    componentState: Set<DeviceComponentState>,
-    connected: Boolean,
-    glyphs: AirPodsGlyphSet,
-): List<BatteryRing> {
-    fun glyph(id: String?) = id?.let { AirPodsGlyphs[it] }
-    fun of(type: BatteryComponent) = battery.firstOrNull { it.component == type }
-        ?.takeIf { connected && it.status != BatteryStatus.DISCONNECTED && it.level in 0..100 }
-    fun where(component: DeviceComponent, charging: Boolean): Whereabouts? =
-        when (componentState.firstOrNull { it.component == component }?.status) {
-            ComponentStatus.IN_EAR -> Whereabouts.InEar
-            ComponentStatus.IN_CASE -> Whereabouts.InCase
-            ComponentStatus.OUT_OF_EAR -> Whereabouts.Out
-            // Not reported: a charging bud can only be in the case.
-            else -> if (charging) Whereabouts.InCase else null
-        }
-    val parts = components.ifEmpty { listOf(DeviceComponent.LEFT, DeviceComponent.RIGHT, DeviceComponent.CASE) }
-    return parts.map { part ->
-        when (part) {
-            DeviceComponent.LEFT -> of(BatteryComponent.LEFT).let {
-                val charging = it?.status == BatteryStatus.CHARGING
-                BatteryRing(BatteryPart.Left, R.string.left, it?.level, charging, where(DeviceComponent.LEFT, charging), glyph(glyphs.left))
-            }
-            DeviceComponent.RIGHT -> of(BatteryComponent.RIGHT).let {
-                val charging = it?.status == BatteryStatus.CHARGING
-                BatteryRing(BatteryPart.Right, R.string.right, it?.level, charging, where(DeviceComponent.RIGHT, charging), glyph(glyphs.right))
-            }
-            DeviceComponent.CASE -> of(BatteryComponent.CASE).let { BatteryRing(BatteryPart.Case, R.string.case_label, it?.level, it?.status == BatteryStatus.CHARGING, glyph = glyph(glyphs.case)) }
-            DeviceComponent.HEADSET -> of(BatteryComponent.HEADSET).let { BatteryRing(BatteryPart.Headset, R.string.airpods_headset, it?.level, it?.status == BatteryStatus.CHARGING, glyph = glyph(glyphs.headset)) }
-        }
-    }
-}
 
 // Listening mode values as the AirPods report them (NoiseControlMode.ordinal + 1).
 private fun listeningModes(showOff: Boolean, adaptive: Boolean) = buildList {

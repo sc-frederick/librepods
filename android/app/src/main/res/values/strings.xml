@@ -297,6 +297,9 @@
     <string name="firmware">Firmware</string>
     <string name="in_case">In case</string>
     <string name="in_ear">In ear</string>
+    <string name="left_in_ear">Left in ear</string>
+    <string name="right_in_ear">Right in ear</string>
+    <string name="not_in_ear">Not in ear</string>
     <string name="one_ui" translatable="false">One UI</string>
     <string name="update_m3e_description">LibrePods now supports a whole new look based on Material 3 Expressive including updated typography and adaptive color schemes.\nYou can switch back to the Apple look from the app\'s settings.</string>
     <string name="update_equalizer_description">Available only on the latest AirPods Beta firmware. An Apple device running OS version 27 is required to install the beta firmware.</string>
