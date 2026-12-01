@@ -1,3 +1,7 @@
+import com.android.build.gradle.internal.tasks.CompileArtProfileTask
+import com.android.tools.profgen.ArtProfile
+import com.android.tools.profgen.ArtProfileSerializer
+import com.android.tools.profgen.MetadataVersion
 import java.util.Properties
 
 val appVersionName = rootProject.extra["appVersionName"] as String
@@ -144,6 +148,7 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
+        noCompress += "prof"
     }
     externalNativeBuild {
         cmake {
@@ -217,6 +222,57 @@ aboutLibraries {
         prettyPrint = true
         excludeFields = listOf("generated")
         outputFile = file("src/main/res/raw/aboutlibraries.json")
+    }
+}
+
+abstract class GenerateEmbeddedArtProfileTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val binaryArtProfile: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val binaryArtProfileMetadata: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val profile = requireNotNull(ArtProfile(binaryArtProfile.get().asFile)) {
+            "Failed to parse compiled baseline.prof"
+        }
+        val metadata = requireNotNull(ArtProfile(binaryArtProfileMetadata.get().asFile)) {
+            "Failed to parse compiled baseline.profm"
+        }
+        val embedded = profile.addMetadata(metadata, MetadataVersion.V_002)
+        val outFile = outputDir.get().file("art-profile/baseline.prof").asFile
+        outFile.parentFile.mkdirs()
+        outFile.outputStream().use { os ->
+            embedded.save(os, ArtProfileSerializer.V0_1_5_S)
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.buildType == "debug") return@onVariants
+        val capName = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val compileTaskName = "compile${capName}ArtProfile"
+        val embeddedTask = tasks.register<GenerateEmbeddedArtProfileTask>(
+            "generate${capName}EmbeddedArtProfile"
+        ) {
+            binaryArtProfile.set(
+                tasks.named<CompileArtProfileTask>(compileTaskName).flatMap { it.binaryArtProfile }
+            )
+            binaryArtProfileMetadata.set(
+                tasks.named<CompileArtProfileTask>(compileTaskName).flatMap { it.binaryArtProfileMetadata }
+            )
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            embeddedTask,
+            GenerateEmbeddedArtProfileTask::outputDir
+        )
     }
 }
 
