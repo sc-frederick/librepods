@@ -125,6 +125,8 @@ class IslandWindow(
                 Log.e("IslandWindow", "Error removing previous overlay view: $e")
             }
         }
+        // The old view's composition is only disposed when its lifecycle is destroyed.
+        lifecycleOwner?.stop()
 
         if (existingView == null && islandState == IslandState.CLOSE) {
             return
@@ -132,6 +134,7 @@ class IslandWindow(
 
         setupComposeView()
 
+        // Only bring back an island that was showing; a closed one waits for show().
         if (islandState != IslandState.CLOSE && composeView?.parent == null) {
             val params = createLayoutParams(islandState)
             try {
@@ -250,7 +253,8 @@ class IslandWindow(
             updateWindowParams(islandState)
         }
 
-        if (!keepOpen) resetTimer()
+        // An auto-close left from an earlier show() must not close an island asked to stay open.
+        if (keepOpen) autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) } else resetTimer()
     }
 
     private fun updateWindowParams(state: IslandState) {
@@ -404,6 +408,8 @@ private class IslandLifecycleOwner: LifecycleOwner, ViewModelStoreOwner, SavedSt
     }
 
     fun stop() {
+        // Never started (the view was never shown) or already stopped.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
