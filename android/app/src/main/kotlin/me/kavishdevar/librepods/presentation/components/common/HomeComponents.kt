@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -128,16 +132,19 @@ fun ListeningModeChips(
         ) {
             options.forEach { option ->
                 val isSelected = option.value == selected
-                val width by animateDpAsState(
+                val width = animateDpAsState(
                     targetValue = if (isSelected) wide else compact,
                     animationSpec = tween(250, easing = FastOutSlowInEasing),
                     label = "chipWidth"
                 )
-                val container by animateColorAsState(
+                val container = animateColorAsState(
                     if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                     animationSpec = tween(200),
                     label = "chipColor"
                 )
+                val showLabel by remember(width, compact) {
+                    derivedStateOf { width.value > compact + 24.dp }
+                }
                 val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 val name = stringResource(option.label)
                 val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
@@ -147,10 +154,14 @@ fun ListeningModeChips(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .width(width)
+                        .layout { measurable, constraints ->
+                            val pixels = constraints.constrainWidth(width.value.roundToPx())
+                            val child = measurable.measure(constraints.copy(minWidth = pixels, maxWidth = pixels))
+                            layout(child.width, child.height) { child.placeRelative(0, 0) }
+                        }
                         .height(56.dp)
                         .clip(CircleShape)
-                        .background(container)
+                        .drawBehind { drawRect(container.value) }
                         .selectable(
                             selected = isSelected,
                             role = Role.RadioButton,
@@ -172,7 +183,7 @@ fun ListeningModeChips(
                         tint = content,
                         modifier = Modifier.size(28.dp)
                     )
-                    if (isSelected && width > compact + 24.dp) {
+                    if (isSelected && showLabel) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = name,
@@ -181,7 +192,13 @@ fun ListeningModeChips(
                             maxLines = 1,
                             softWrap = false,
                             // Already announced through the chip's description.
-                            modifier = Modifier.clearAndSetSemantics { },
+                            modifier = Modifier
+                                .clearAndSetSemantics { }
+                                .layout { measurable, constraints ->
+                                    val maxWidth = labelFit.measureWidth(constraints)
+                                    val child = measurable.measure(constraints.copy(maxWidth = maxWidth))
+                                    layout(child.width, child.height) { child.placeRelative(0, 0) }
+                                },
                             autoSize = labelFit,
                         )
                     }
@@ -197,6 +214,17 @@ fun ListeningModeChips(
 private class ChipLabelFit : TextAutoSize {
     private val thresholds = mutableMapOf<TextUnit, TextLayoutResult>()
     private var lastHeight = -1
+    private var wideFitWidth = Constraints.Infinity
+
+    // Above this boundary every probe fits, including the chosen font. Text
+    // keeps the same natural width. The enclosing Row still moves it each frame.
+    fun measureWidth(constraints: Constraints): Int {
+        if (constraints.maxHeight == lastHeight && constraints.maxWidth >= wideFitWidth &&
+            thresholds.values.none { it.multiParagraph.intrinsics.hasStaleResolvedFonts }) {
+            return maxOf(constraints.minWidth, wideFitWidth)
+        }
+        return constraints.maxWidth
+    }
 
     override fun equals(other: Any?) = this === other
     override fun hashCode() = System.identityHashCode(this)
@@ -204,20 +232,27 @@ private class ChipLabelFit : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
         if (lastHeight != constraints.maxHeight) {
             thresholds.clear()
+            wideFitWidth = Constraints.Infinity
             lastHeight = constraints.maxHeight
         }
 
+        var allFit = true
+        var requiredWidth = 0
         fun fits(pixels: Float): Boolean {
             val size = pixels.toSp()
             val cached = thresholds[size]
             val probe = if (cached != null && !cached.multiParagraph.intrinsics.hasStaleResolvedFonts) {
                 cached
             } else {
+                if (cached != null) wideFitWidth = Constraints.Infinity
                 performLayout(Constraints(maxHeight = constraints.maxHeight), text, size).also {
                     thresholds[size] = it
                 }
             }
-            return !probe.didOverflowHeight && probe.multiParagraph.width <= constraints.maxWidth
+            requiredWidth = maxOf(requiredWidth, probe.size.width)
+            val fits = !probe.didOverflowHeight && probe.multiParagraph.width <= constraints.maxWidth
+            if (!fits) allFit = false
+            return fits
         }
 
         val minimum = 11.sp.toPx()
@@ -231,6 +266,13 @@ private class ChipLabelFit : TextAutoSize {
         }
         val lowerStep = minimum + floor((low - minimum) / step) * step
         val next = lowerStep + step
-        return (if (next <= maximum && fits(next)) next else lowerStep).toSp()
+        val chosen = (if (next <= maximum && fits(next)) next else lowerStep).toSp()
+        // The rounded-down step is not necessarily one of the probed sizes.
+        val chosenLayout = thresholds[chosen]
+        if (allFit && chosenLayout != null && !chosenLayout.multiParagraph.intrinsics.hasStaleResolvedFonts &&
+            !chosenLayout.didOverflowHeight && chosenLayout.size.width <= constraints.maxWidth) {
+            wideFitWidth = maxOf(requiredWidth, chosenLayout.size.width)
+        }
+        return chosen
     }
 }
