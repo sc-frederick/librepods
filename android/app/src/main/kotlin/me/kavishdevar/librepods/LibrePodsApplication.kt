@@ -157,12 +157,17 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         XposedServiceHelper.registerListener(this)
 
         if (hasExistingDatabase) {
-            runBlocking(Dispatchers.IO) {
-                // Fresh installs have no saved devices and show setup first, so they skip this.
-                val preloadJob = launch { preloadBondedDevices() }
-                appDataRepository.awaitInitialized()
+            runBlocking {
+                val preloadJob = launch(Dispatchers.IO) { preloadBondedDevices() }
+                // Creating the repository starts its reads on IO. SoundPool needs no device
+                // or settings state and keeps its callbacks on the main looper.
+                val repository = appDataRepository
+                GestureFeedback.init(this@LibrePodsApplication)
+                repository.awaitInitialized()
                 preloadJob.join()
             }
+        } else {
+            GestureFeedback.init(this)
         }
 
         islandWindow = IslandWindow(applicationContext, appDataRepository.settings.value)
@@ -185,8 +190,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
         BillingManager.provider = BillingProviderFactory.create(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
-
-        GestureFeedback.init(this)
 
         super<Application>.onCreate()
 

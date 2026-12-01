@@ -42,11 +42,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.EldDecoder
@@ -296,6 +298,9 @@ class LibrePodsService: Service() {
     override fun onCreate() {
         super.onCreate()
 
+        // Only resources and system services are needed to prepare the notification.
+        val notification = serviceCoroutineScope.async { createForegroundNotification() }
+
         observeAppSettings()
 
         registerBluetoothReceivers()
@@ -334,7 +339,12 @@ class LibrePodsService: Service() {
             )
         }
 
-        startForegroundNotification()
+        val ready = runBlocking { notification.await() }
+        try {
+            startForeground(1, ready)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -1349,7 +1359,7 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun startForegroundNotification() {
+    private fun createForegroundNotification(): Notification {
         val disconnectedNotificationChannel = NotificationChannel(
             "foreground_service_status",
             getString(R.string.foreground_service_status),
@@ -1363,8 +1373,7 @@ class LibrePodsService: Service() {
         )
 
         val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager.createNotificationChannel(disconnectedNotificationChannel)
-        notificationManager.createNotificationChannel(hrmAlertChannel)
+        notificationManager.createNotificationChannels(listOf(disconnectedNotificationChannel, hrmAlertChannel))
 
         val notificationSettingsIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
@@ -1378,29 +1387,23 @@ class LibrePodsService: Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(this, "foreground_service_status")
+        return NotificationCompat.Builder(this, "foreground_service_status")
             .setSmallIcon(R.drawable.ic_airpods).setContentTitle(getString(R.string.service_running))
             .setContentText(getString(R.string.foreground_notification_description))
             .setContentIntent(pendingIntentNotifDisable).setCategory(Notification.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW).setOngoing(true).build()
-
-        try {
-            startForeground(1, notification)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
     }
 
     fun updateWidgets() {
-        // TODO: Room
+        val appWidgetManager = AppWidgetManager.getInstance(this)
+        val componentName = ComponentName(this, BatteryWidget::class.java)
+        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        if (widgetIds.isEmpty()) return
+
         val widgetMobileBatteryEnabled = getSharedPreferences(
             "settings",
             MODE_PRIVATE
         ).getBoolean("show_phone_battery_in_widget", false)
-
-        val appWidgetManager = AppWidgetManager.getInstance(this)
-        val componentName = ComponentName(this, BatteryWidget::class.java)
-        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
 
         val remoteViews = RemoteViews(packageName, R.layout.battery_widget).also { it ->
             val openActivityIntent = PendingIntent.getActivity(
