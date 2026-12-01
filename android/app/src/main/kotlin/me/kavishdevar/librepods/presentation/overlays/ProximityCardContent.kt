@@ -7,7 +7,6 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.view.TextureView
-import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -26,9 +25,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,12 +71,16 @@ import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.data.app.resolve
-import me.kavishdevar.librepods.presentation.components.apple.BatteryIndicator
-import me.kavishdevar.librepods.presentation.components.apple.BatteryView
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.DeviceComponent
+import me.kavishdevar.librepods.presentation.components.common.BatteryReading
+import me.kavishdevar.librepods.presentation.components.common.BatteryRingRow
+import me.kavishdevar.librepods.presentation.components.common.batteryReadings
+import me.kavishdevar.librepods.presentation.icons.AirPodsGlyphSet
+import me.kavishdevar.librepods.presentation.icons.airPodsGlyphSet
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import android.view.Surface as AndroidSurface
 import me.kavishdevar.librepods.core.R as coreR
@@ -92,8 +92,7 @@ fun ProximityCardContent(
     batteries: Set<Battery>,
     settings: ProximityCardSettings,
 
-    @DrawableRes primaryImageRes: Int = coreR.drawable.img_airpods_pro_3_buds,
-    @DrawableRes caseImageRes: Int? = null,
+    glyphs: AirPodsGlyphSet = airPodsGlyphSet(AirPodsModel.AIRPODS_PRO_3),
     @RawRes videoResId: Int = coreR.raw.airpods_pro_2_prox_loop,
 
     cardState: ProximityCardState,
@@ -257,19 +256,18 @@ fun ProximityCardContent(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
+                        // Left, Case, Right as three equal rings, as on Android's own screens.
+                        val readings = remember(batteries, glyphs) { popupReadings(batteries, glyphs) }
+                        val ringBackground = backgroundColor.copy(alpha = 1f)
                         if (settings.useVideo) {
                             VideoBatteryLayout(
-                                batteryList = batteries,
+                                readings = readings,
                                 videoResId = videoResId,
-                                surfaceColor = backgroundColor
+                                background = ringBackground,
+                                contentColor = textColor,
                             )
                         } else {
-                            BatteryView(
-                                batteryList = batteries,
-                                primaryImageRes = primaryImageRes,
-                                caseImageRes = caseImageRes,
-                                surfaceColor = backgroundColor
-                            )
+                            BatteryRingRow(readings, background = ringBackground, contentColor = textColor)
                         }
                     }
 
@@ -294,14 +292,24 @@ fun ProximityCardContent(
     }
 }
 
+/**
+ * The popup's parts: the headset alone for AirPods Max, otherwise both buds and
+ * the case. A level of 0 means the AirPods didn't report that part.
+ */
+private fun popupReadings(batteries: Set<Battery>, glyphs: AirPodsGlyphSet): List<BatteryReading> {
+    val reported = batteries.filter { it.level > 0 }.toSet()
+    val parts = if (batteries.any { it.component == BatteryComponent.HEADSET }) listOf(DeviceComponent.HEADSET)
+        else listOf(DeviceComponent.LEFT, DeviceComponent.RIGHT, DeviceComponent.CASE)
+    return batteryReadings(parts, reported, emptySet(), glyphs)
+}
+
 @Composable
 private fun VideoBatteryLayout(
-    batteryList: Set<Battery>,
+    readings: List<BatteryReading>,
     @RawRes videoResId: Int,
-    surfaceColor: Color
+    background: Color,
+    contentColor: Color,
 ) {
-    val headsetBattery = batteryList.find { it.component == BatteryComponent.HEADSET }
-
     Column(
         modifier = Modifier
             .widthIn(max = 350.dp)
@@ -321,76 +329,7 @@ private fun VideoBatteryLayout(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-
-        if (headsetBattery != null) {
-            BatteryIndicator(
-                battery = headsetBattery,
-                surfaceColor = surfaceColor,
-                showIcon = false
-            )
-        } else {
-            val left = batteryList.find { it.component == BatteryComponent.LEFT }
-            val right = batteryList.find { it.component == BatteryComponent.RIGHT }
-            val case = batteryList.find { it.component == BatteryComponent.CASE }
-
-            val singleDisplayed = left != null && right != null && left.status == right.status && (left.level - right.level).absoluteValue < 3
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (singleDisplayed) {
-                        BatteryIndicator(
-                            battery = left,
-                            surfaceColor = surfaceColor,
-                            showIcon = false
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            if (left != null && left.level > 0) {
-                                BatteryIndicator(
-                                    battery = left,
-                                    surfaceColor = surfaceColor
-                                )
-                            }
-
-                            if (left != null && right != null && left.level > 0 && right.level > 0) {
-                                Spacer(modifier = Modifier.width(16.dp))
-                            }
-
-                            if (right != null && right.level > 0) {
-                                BatteryIndicator(
-                                    battery = right,
-                                    surfaceColor = surfaceColor
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (case != null) {
-                        BatteryIndicator(
-                            battery = case,
-                            surfaceColor = surfaceColor,
-                            showIcon = !singleDisplayed
-                        )
-                    }
-                }
-            }
-        }
+        BatteryRingRow(readings, background = background, ringSize = 56.dp, contentColor = contentColor)
     }
 }
 

@@ -75,6 +75,13 @@ class AppleDevice(
         _metadata.value = metadata
     }
 
+    /** Like the other overload, but builds the state from the live one in a single update. */
+    fun loadInitialState(state: (AppleState) -> AppleState, settings: AppleSettings, metadata: AppleMetadata) {
+        _state.update(state)
+        _settings.value = settings
+        _metadata.value = metadata
+    }
+
     // exists because audio processing is done by Service and other parts use Device as source of truth for microphone state and I didn't want to make whole updateState public
     fun updateMicrophoneState(
         transform: (MicrophoneState) -> MicrophoneState
@@ -171,7 +178,12 @@ class AppleDevice(
         success
     }
 
-    override fun disconnect() {
+    /**
+     * Takes the connect lock too: the UI disconnects off the service's connection lane, and a
+     * disconnect landing while connect() runs would close the new socket and then be overwritten
+     * by CONNECTED, leaving a device that looks connected with no socket.
+     */
+    override fun disconnect() = synchronized(connectLock) {
         _state.update {
             it.copy(
                 lastDisconnected = System.currentTimeMillis()

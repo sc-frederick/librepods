@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.content.Context
+import me.kavishdevar.librepods.presentation.icons.airPodsGlyphSet
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -60,6 +61,7 @@ class ProximityCardWindow(
     private var name by mutableStateOf("AirPods Pro2")
     private var batteries by mutableStateOf(emptySet<Battery>())
     private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
+    private var model by mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
     private var onConnect: () -> Unit = {}
     private var airPodsConnected by mutableStateOf(false)
 
@@ -82,16 +84,24 @@ class ProximityCardWindow(
             return
         }
 
+        val oldWindowManager = this.windowManager
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
 
-        updateWindowParams()
-
-        composeView?.let { view ->
-            if (view.parent != null) {
-                windowManager.removeView(view)
+        val existingView = composeView
+        if (existingView != null && existingView.parent != null) {
+            try {
+                oldWindowManager.removeView(existingView)
+            } catch (e: Exception) {
+                Log.e("ProximityCardWindow", "Error removing previous overlay view: $e")
             }
+        }
+        // The old view's composition is only disposed when its lifecycle is destroyed.
+        lifecycleOwner?.stop()
+
+        if (existingView == null && cardState == ProximityCardState.CLOSED) {
+            return
         }
 
         setupComposeView()
@@ -133,19 +143,21 @@ class ProximityCardWindow(
     fun show(
         name: String = this.name,
         batteries: Set<Battery> = this.batteries,
-        spec: AirPodsSpec = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3),
+        model: AirPodsModel = AirPodsModel.AIRPODS_PRO_3,
+        spec: AirPodsSpec = AirPodsSpecs.getSpec(model),
         onConnect: () -> Unit = this.onConnect,
         airPodsConnected: Boolean = this.airPodsConnected
     ) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             Handler(Looper.getMainLooper()).post {
-                show(name, batteries, spec, onConnect, airPodsConnected)
+                show(name, batteries, model, spec, onConnect, airPodsConnected)
             }
             return
         }
 
         this.name = name
         this.batteries = batteries
+        this.model = model
         this.spec = spec
         this.onConnect = onConnect
         this.cardState = ProximityCardState.VISIBLE
@@ -248,8 +260,7 @@ class ProximityCardWindow(
                         batteries = batteries,
                         settings = appSettings.proximityCardSettings,
 
-                        primaryImageRes = spec.primaryImageRes,
-                        caseImageRes = spec.caseImageRes,
+                        glyphs = airPodsGlyphSet(model),
                         videoResId = spec.videoResId,
 
                         cardState = cardState,
@@ -315,6 +326,8 @@ private class ProxCardLifecycleOwner: LifecycleOwner, ViewModelStoreOwner, Saved
     }
 
     fun stop() {
+        // Never started (the view was never shown) or already stopped.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)

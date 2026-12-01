@@ -21998,7 +21998,7 @@ SPLme/kavishdevar/librepods/services/LibrePodsService;->onBind(Landroid/content/
 SPLme/kavishdevar/librepods/services/LibrePodsService;->onCreate()V
 SPLme/kavishdevar/librepods/services/LibrePodsService;->onStartCommand(Landroid/content/Intent;II)I
 SPLme/kavishdevar/librepods/services/LibrePodsService;->registerBluetoothReceivers()V
-SPLme/kavishdevar/librepods/services/LibrePodsService;->startForegroundNotification()V
+SPLme/kavishdevar/librepods/services/LibrePodsService;->createForegroundNotification()Landroid/app/Notification;
 SPLme/kavishdevar/librepods/utils/DemoDevice;-><clinit>()V
 SPLme/kavishdevar/librepods/utils/DemoDevice;-><init>()V
 SPLme/kavishdevar/librepods/utils/DemoDevice;->create(Landroid/content/Context;Landroid/bluetooth/BluetoothAdapter;)Lme/kavishdevar/librepods/core/devices/AppleDevice;

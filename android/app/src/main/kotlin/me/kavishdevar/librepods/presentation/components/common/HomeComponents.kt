@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -58,6 +62,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +90,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import kotlin.math.floor
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -90,236 +108,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
-
-/** Below this, a battery reads as low: amber arc, amber number and the word "Low". */
-const val LOW_BATTERY_THRESHOLD = 20
-
-enum class BatteryPart { Left, Right, Case, Headset }
-
-enum class Whereabouts { InEar, InCase, Out }
-
-data class BatteryRing(
-    val part: BatteryPart,
-    @StringRes val label: Int,
-    /** 0..100, or null when that part isn't reachable right now. */
-    val level: Int?,
-    val charging: Boolean = false,
-    /** Where a bud is, when the AirPods report it; null for the case or when unknown. */
-    val whereabouts: Whereabouts? = null,
-    /** Silhouette of this model's part, from [AirPodsGlyphs]. */
-    val glyph: AirPodsGlyph? = null,
-) {
-    /** The case is drawn as a rounded square, like the case itself. */
-    val caseShaped: Boolean get() = part == BatteryPart.Case
-}
-
-/** Amber that keeps 4.5:1 on the page in both themes. */
-@Composable
-private fun lowColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFF0B75A) else Color(0xFF8F5B00)
-
-/**
- * Battery for each part of the AirPods: a filled silhouette of the bud or case
- * inside an ink ring, the percentage underneath. [background] is the color
- * behind the rings; the silhouettes' details are cut out in it.
- */
-@Composable
-fun BatteryRings(rings: List<BatteryRing>, background: Color, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.Top,
-    ) {
-        rings.forEachIndexed { i, ring ->
-            // The buds read as a pair; the case stands a little apart.
-            if (i > 0) Spacer(Modifier.width(if (ring.caseShaped) 24.dp else 8.dp))
-            RingGauge(ring, background)
-        }
-    }
-}
-
-@Composable
-fun RingGauge(ring: BatteryRing, background: Color, size: Dp = 88.dp) {
-    val level = ring.level?.takeIf { it in 0..100 }
-    val missing = level == null
-    val low = level != null && level < LOW_BATTERY_THRESHOLD && !ring.charging
-    val dark = background.luminance() < 0.5f
-    val ink = MaterialTheme.colorScheme.onSurface
-    val track = ink.copy(alpha = 0.12f)
-    val missingTrack = ink.copy(alpha = 0.32f)
-    val amber = lowColor()
-    val arcColor = if (low) amber else ink
-    // White silhouettes on dark backgrounds, ink on light ones, like the system widgets.
-    val glyphBody = if (dark) Color.White else ink
-    val glyphTip = if (dark) Color(0xFFC4C7D2) else lerp(ink, background, 0.38f)
-    val chargingLed = if (dark) Color(0xFF6DD58C) else Color(0xFF1B8A3C)
-    val progress by animateFloatAsState(
-        targetValue = (level ?: 0) / 100f,
-        animationSpec = tween(300, easing = FastOutSlowInEasing),
-        label = "battery"
-    )
-
-    val label = stringResource(ring.label)
-    val spoken = buildString {
-        append(label).append(", ")
-        if (missing) append(stringResource(R.string.not_connected)) else append("$level%")
-        if (ring.charging) append(", ").append(stringResource(R.string.charging))
-        if (low) append(", ").append(stringResource(R.string.low))
-        when (ring.whereabouts) {
-            Whereabouts.InEar -> append(", ").append(stringResource(R.string.in_ear))
-            Whereabouts.InCase -> append(", ").append(stringResource(R.string.in_case))
-            else -> {}
-        }
-    }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(size)
-            .clearAndSetSemantics { contentDescription = spoken }
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = 8.dp.toPx()
-                val inset = strokePx / 2
-                val bounds = Rect(Offset(inset, inset), Size(this.size.width - strokePx, this.size.height - strokePx))
-                val shape = if (ring.caseShaped) roundedSquareFromTop(bounds, cornerFraction = 0.32f) else circleFromTop(bounds)
-                if (missing) {
-                    drawPath(
-                        shape, missingTrack,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx())))
-                    )
-                } else {
-                    drawPath(shape, track, style = Stroke(width = strokePx))
-                    if (progress > 0f) {
-                        val measure = PathMeasure().apply { setPath(shape, false) }
-                        val arc = Path()
-                        measure.getSegment(0f, measure.length * progress, arc, true)
-                        drawPath(arc, arcColor, style = Stroke(width = strokePx, cap = StrokeCap.Round))
-                    }
-                }
-            }
-            val glyphAlpha = if (missing) 0.16f else 1f
-            ring.glyph?.let { glyph ->
-                // Buds ~52dp tall, the case and headset ~50dp wide, centred in the ring.
-                val glyphModifier = if (glyph.height > glyph.width) {
-                    Modifier.height(52.dp).width(52.dp * (glyph.width / glyph.height))
-                } else {
-                    Modifier.width(50.dp).height(50.dp * (glyph.height / glyph.width))
-                }
-                AirPodsGlyphView(
-                    glyph = glyph,
-                    body = glyphBody, tip = glyphTip, cut = background,
-                    led = if (ring.charging) chargingLed else background,
-                    modifier = glyphModifier.alpha(glyphAlpha)
-                )
-            }
-            if (ring.charging && !missing) {
-                // Bolt badge on the top of the ring, ringed in the background color.
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = (-7).dp)
-                        .size(30.dp)
-                        .background(background, CircleShape)
-                        .padding(3.dp)
-                        .background(ink, CircleShape)
-                ) {
-                    Icon(LocalIcons.current.Bolt, contentDescription = null, tint = background, modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-        // The number and its percent sign as one unit: proportional figures and a
-        // fixed gap, so the sign sits the same distance from every number.
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            modifier = Modifier.padding(top = 6.dp)
-        ) {
-            val numberColor = when {
-                missing -> MaterialTheme.colorScheme.onSurfaceVariant
-                low -> amber
-                else -> ink
-            }
-            Text(
-                text = if (missing) "–" else level.toString(),
-                style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.5).sp),
-                fontWeight = FontWeight.Normal,
-                color = numberColor,
-                modifier = Modifier.alignByBaseline()
-            )
-            if (!missing) {
-                Spacer(Modifier.width(1.dp))
-                Text(
-                    text = "%",
-                    style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.sp),
-                    fontWeight = FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.alignByBaseline()
-                )
-            }
-        }
-        // One short status word instead of Left / Right / Case: where each part is.
-        val status = when {
-            missing -> stringResource(R.string.not_connected)
-            low -> stringResource(R.string.low)
-            ring.whereabouts == Whereabouts.InEar -> stringResource(R.string.in_ear)
-            ring.whereabouts == Whereabouts.InCase -> stringResource(R.string.in_case)
-            else -> ""
-        }
-        Text(
-            text = status,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (low) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (low) amber else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
-}
-
-private class ParsedGlyph(val body: Path, val tip: Path, val cut: Path, val led: Path)
-
-private fun parse(d: String): Path = if (d.isBlank()) Path() else PathParser().parsePathString(d).toPath()
-
-private val parsedGlyphs = HashMap<AirPodsGlyph, ParsedGlyph>()
-
-private fun AirPodsGlyph.parsed(): ParsedGlyph =
-    parsedGlyphs.getOrPut(this) { ParsedGlyph(parse(body), parse(tip), parse(cut), parse(led)) }
-
-/** A filled AirPods silhouette: the tip a shade lighter, details cut out in the background color. */
-@Composable
-private fun AirPodsGlyphView(glyph: AirPodsGlyph, body: Color, tip: Color, cut: Color, led: Color, modifier: Modifier) {
-    val paths = remember(glyph) { glyph.parsed() }
-    Canvas(modifier) {
-        val s = size.width / glyph.width
-        scale(s, s, pivot = Offset.Zero) {
-            drawPath(paths.tip, tip)
-            drawPath(paths.body, body)
-            drawPath(paths.cut, cut)
-            drawPath(paths.led, led)
-        }
-    }
-}
-
-/** A circle path that starts at 12 o'clock and runs clockwise. */
-private fun circleFromTop(bounds: Rect) = Path().apply {
-    arcTo(bounds, -90f, 359.99f, forceMoveTo = true)
-}
-
-/** A rounded square that starts at the top center and runs clockwise. */
-private fun roundedSquareFromTop(b: Rect, cornerFraction: Float) = Path().apply {
-    val r = b.width * cornerFraction
-    moveTo(b.center.x, b.top)
-    lineTo(b.right - r, b.top)
-    arcTo(Rect(b.right - 2 * r, b.top, b.right, b.top + 2 * r), -90f, 90f, false)
-    lineTo(b.right, b.bottom - r)
-    arcTo(Rect(b.right - 2 * r, b.bottom - 2 * r, b.right, b.bottom), 0f, 90f, false)
-    lineTo(b.left + r, b.bottom)
-    arcTo(Rect(b.left, b.bottom - 2 * r, b.left + 2 * r, b.bottom), 90f, 90f, false)
-    lineTo(b.left, b.top + r)
-    arcTo(Rect(b.left, b.top, b.left + 2 * r, b.top + 2 * r), 180f, 90f, false)
-    lineTo(b.center.x, b.top)
-}
 
 data class ListeningModeOption(
     val value: Int,
@@ -349,26 +137,43 @@ fun ListeningModeChips(
         ) {
             options.forEach { option ->
                 val isSelected = option.value == selected
-                val width by animateDpAsState(
+                val width = animateDpAsState(
                     targetValue = if (isSelected) wide else compact,
                     animationSpec = tween(250, easing = FastOutSlowInEasing),
                     label = "chipWidth"
                 )
-                val container by animateColorAsState(
+                val container = animateColorAsState(
                     if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                     animationSpec = tween(200),
                     label = "chipColor"
                 )
+                // Whether the name has room. The width changes every frame while a chip
+                // grows; a flow hands composition only the moment it crosses the threshold,
+                // where a derived state would wake the composer on every frame.
+                val threshold = compact + 24.dp
+                var showLabel by remember(width, threshold) {
+                    mutableStateOf(Snapshot.withoutReadObservation { width.value > threshold })
+                }
+                LaunchedEffect(width, threshold) {
+                    snapshotFlow { width.value > threshold }.collect { showLabel = it }
+                }
                 val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 val name = stringResource(option.label)
+                val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                val labelFit = remember(name, labelStyle, LocalDensity.current, LocalLayoutDirection.current,
+                    LocalFontFamilyResolver.current, LocaleList.current) { ChipLabelFit() }
                 Row(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .width(width)
+                        .layout { measurable, constraints ->
+                            val pixels = constraints.constrainWidth(width.value.roundToPx())
+                            val child = measurable.measure(constraints.copy(minWidth = pixels, maxWidth = pixels))
+                            layout(child.width, child.height) { child.placeRelative(0, 0) }
+                        }
                         .height(56.dp)
                         .clip(CircleShape)
-                        .background(container)
+                        .drawBehind { drawRect(container.value) }
                         .selectable(
                             selected = isSelected,
                             role = Role.RadioButton,
@@ -390,22 +195,96 @@ fun ListeningModeChips(
                         tint = content,
                         modifier = Modifier.size(28.dp)
                     )
-                    if (isSelected && width > compact + 24.dp) {
+                    if (isSelected && showLabel) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = name,
                             color = content,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
+                            style = labelStyle,
                             maxLines = 1,
                             softWrap = false,
                             // Already announced through the chip's description.
-                            modifier = Modifier.clearAndSetSemantics { },
-                            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp),
+                            modifier = Modifier
+                                .clearAndSetSemantics { }
+                                .layout { measurable, constraints ->
+                                    val maxWidth = labelFit.measureWidth(constraints)
+                                    val child = measurable.measure(constraints.copy(maxWidth = maxWidth))
+                                    layout(child.width, child.height) { child.placeRelative(0, 0) }
+                                },
+                            autoSize = labelFit,
                         )
                     }
                 }
             }
         }
+    }
+}
+
+// StepBased searches in physical pixels, including at non-linear accessibility
+// font scales. A no-wrap, clipped label has a single natural width for each
+// probe size, so its layout can be reused as the available width animates.
+private class ChipLabelFit : TextAutoSize {
+    private val thresholds = mutableMapOf<TextUnit, TextLayoutResult>()
+    private var lastHeight = -1
+    private var wideFitWidth = Constraints.Infinity
+
+    // Above this boundary every probe fits, including the chosen font. Text
+    // keeps the same natural width. The enclosing Row still moves it each frame.
+    fun measureWidth(constraints: Constraints): Int {
+        if (constraints.maxHeight == lastHeight && constraints.maxWidth >= wideFitWidth &&
+            thresholds.values.none { it.multiParagraph.intrinsics.hasStaleResolvedFonts }) {
+            return maxOf(constraints.minWidth, wideFitWidth)
+        }
+        return constraints.maxWidth
+    }
+
+    override fun equals(other: Any?) = this === other
+    override fun hashCode() = System.identityHashCode(this)
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        if (lastHeight != constraints.maxHeight) {
+            thresholds.clear()
+            wideFitWidth = Constraints.Infinity
+            lastHeight = constraints.maxHeight
+        }
+
+        var allFit = true
+        var requiredWidth = 0
+        fun fits(pixels: Float): Boolean {
+            val size = pixels.toSp()
+            val cached = thresholds[size]
+            val probe = if (cached != null && !cached.multiParagraph.intrinsics.hasStaleResolvedFonts) {
+                cached
+            } else {
+                if (cached != null) wideFitWidth = Constraints.Infinity
+                performLayout(Constraints(maxHeight = constraints.maxHeight), text, size).also {
+                    thresholds[size] = it
+                }
+            }
+            requiredWidth = maxOf(requiredWidth, probe.size.width)
+            val fits = !probe.didOverflowHeight && probe.multiParagraph.width <= constraints.maxWidth
+            if (!fits) allFit = false
+            return fits
+        }
+
+        val minimum = 11.sp.toPx()
+        val maximum = 15.sp.toPx()
+        val step = 0.25.sp.toPx()
+        var low = minimum
+        var high = maximum
+        while (high - low >= step) {
+            val mid = (low + high) / 2
+            if (fits(mid)) low = mid else high = mid
+        }
+        val lowerStep = minimum + floor((low - minimum) / step) * step
+        val next = lowerStep + step
+        val chosen = (if (next <= maximum && fits(next)) next else lowerStep).toSp()
+        // The rounded-down step is not necessarily one of the probed sizes.
+        val chosenLayout = thresholds[chosen]
+        if (allFit && chosenLayout != null && !chosenLayout.multiParagraph.intrinsics.hasStaleResolvedFonts &&
+            !chosenLayout.didOverflowHeight && chosenLayout.size.width <= constraints.maxWidth) {
+            wideFitWidth = maxOf(requiredWidth, chosenLayout.size.width)
+        }
+        return chosen
     }
 }

@@ -1,3 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Battery widget: Left, Case, Right as equal rings, like Android's own Bluetooth screens; the phone first when enabled. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     style="@style/Widget.LibrePods.AppWidget.Container"
@@ -15,27 +17,35 @@
         android:baselineAligned="false"
         android:orientation="horizontal"
         android:layout_margin="0dp"
+        android:paddingVertical="4dp"
         android:id="@android:id/background"
         android:layout_gravity="center">
 
         <LinearLayout
+            android:id="@+id/phone_battery_widget_container"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:id="@+id/phone_battery_widget_container"
             android:orientation="vertical">
+            <!-- Fits a one-row cell: a 64dp ring box, 4dp above it for the charging badge. -->
             <FrameLayout
-                android:layout_width="90dp"
-                android:layout_height="90dp"
-                android:layout_margin="0dp"
-                android:padding="6dp"
+                android:layout_width="64dp"
+                android:layout_height="68dp"
                 android:layout_gravity="center">
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="18dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/battery_widget_disc" />
                 <ProgressBar
                     android:id="@+id/phone_battery_progress_background"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
                     android:indeterminate="false"
                     android:max="100"
                     android:progress="100"
@@ -43,61 +53,75 @@
                 <ProgressBar
                     android:id="@+id/phone_battery_progress"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
                     android:indeterminate="false"
                     android:max="100"
                     android:progress="50"
                     android:progressDrawable="@drawable/circular_progress_bar" />
                 <ImageView
-                    android:id="@+id/phone_charging_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="24dp"
                     android:layout_gravity="top|center_horizontal"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_power"
-                    android:visibility="gone"
-                    android:tint="@color/white"
-                    tools:ignore="HardcodedText" />
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
                     android:src="@drawable/ic_smartphone"
-                    android:tint="@color/white"
-                    android:layout_gravity="center"
+                    android:tint="@color/battery_widget_glyph" />
+                <!-- Charging badge, centred on the ring stroke (4dp + 4.7dp inset + 3dp half stroke). -->
+                <ImageView
+                    android:id="@+id/phone_charging_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginTop="1dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:background="@drawable/battery_widget_badge"
+                    android:padding="5dp"
                     android:importantForAccessibility="no"
-                    tools:ignore="HardcodedText" />
+                    android:src="@drawable/ic_power"
+                    android:tint="@color/battery_widget_on_ring"
+                    android:visibility="gone" />
             </FrameLayout>
             <TextView
                 android:id="@+id/phone_battery_widget"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="24sp"
-                android:textColor="@color/white"
+                android:textSize="18sp"
+                android:textColor="@color/battery_widget_text"
                 android:fontFamily="@font/inter"
+                android:textFontWeight="400"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
-                android:textFontWeight="300"
+                android:importantForAccessibility="no"
                 android:text="Phone"
                 tools:ignore="HardcodedText" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/left_battery_widget_container"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="match_parent"
             android:gravity="center"
             android:orientation="vertical">
+            <!-- Fits a one-row cell: a 64dp ring box, 4dp above it for the charging badge. -->
             <FrameLayout
-                android:layout_width="90dp"
-                android:layout_height="90dp"
-                android:layout_margin="0dp"
-                android:padding="6dp"
+                android:layout_width="64dp"
+                android:layout_height="68dp"
                 android:layout_gravity="center">
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="18dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/battery_widget_disc" />
                 <ProgressBar
                     android:id="@+id/left_battery_progress_background"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
                     android:indeterminate="false"
                     android:max="100"
                     android:progress="100"
@@ -105,122 +129,75 @@
                 <ProgressBar
                     android:id="@+id/left_battery_progress"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
                     android:indeterminate="false"
                     android:max="100"
                     android:progress="50"
                     android:progressDrawable="@drawable/circular_progress_bar" />
                 <ImageView
-                    android:id="@+id/left_charging_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="24dp"
                     android:layout_gravity="top|center_horizontal"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_power"
-                    android:visibility="gone"
-                    android:tint="@color/white"
-                    tools:ignore="HardcodedText" />
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
                     android:src="@drawable/airpods_pro_left_notification"
-                    android:tint="@color/white"
-                    android:layout_gravity="center"
+                    android:tint="@color/battery_widget_glyph" />
+                <!-- Charging badge, centred on the ring stroke (4dp + 4.7dp inset + 3dp half stroke). -->
+                <ImageView
+                    android:id="@+id/left_charging_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginTop="1dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:background="@drawable/battery_widget_badge"
+                    android:padding="5dp"
                     android:importantForAccessibility="no"
-                    tools:ignore="HardcodedText" />
+                    android:src="@drawable/ic_power"
+                    android:tint="@color/battery_widget_on_ring"
+                    android:visibility="gone" />
             </FrameLayout>
             <TextView
                 android:id="@+id/left_battery_widget"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="24sp"
-                android:textColor="@color/white"
+                android:textSize="18sp"
+                android:textColor="@color/battery_widget_text"
                 android:fontFamily="@font/inter"
+                android:textFontWeight="400"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
-                android:textFontWeight="300"
+                android:importantForAccessibility="no"
                 android:text="Left"
                 tools:ignore="HardcodedText" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/case_battery_widget_container"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="match_parent"
             android:gravity="center"
             android:orientation="vertical">
+            <!-- Fits a one-row cell: a 64dp ring box, 4dp above it for the charging badge. -->
             <FrameLayout
-                android:layout_width="90dp"
-                android:layout_height="90dp"
-                android:layout_margin="0dp"
-                android:padding="6dp"
+                android:layout_width="64dp"
+                android:layout_height="68dp"
                 android:layout_gravity="center">
-                <ProgressBar
-                    android:id="@+id/right_battery_progress_background"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:indeterminate="false"
-                    android:max="100"
-                    android:progress="100"
-                    android:progressDrawable="@drawable/progress_bar_background" />
-                <ProgressBar
-                    android:id="@+id/right_battery_progress"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:indeterminate="false"
-                    android:max="100"
-                    android:progressDrawable="@drawable/circular_progress_bar" />
                 <ImageView
-                    android:id="@+id/right_charging_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="18dp"
                     android:layout_gravity="top|center_horizontal"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_power"
-                    android:visibility="gone"
-                    android:tint="@color/white"
-                    tools:ignore="HardcodedText" />
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/airpods_pro_right_notification"
-                    android:tint="@color/white"
-                    android:layout_gravity="center"
-                    tools:ignore="HardcodedText" />
-            </FrameLayout>
-            <TextView
-                android:id="@+id/right_battery_widget"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="24sp"
-                android:textFontWeight="300"
-                android:textColor="@color/white"
-                android:fontFamily="@font/inter"
-                android:gravity="center"
-                android:text="Right"
-                tools:ignore="HardcodedText" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical">
-            <FrameLayout
-                android:layout_width="90dp"
-                android:layout_height="90dp"
-                android:layout_margin="0dp"
-                android:padding="6dp"
-                android:layout_gravity="center">
+                    android:src="@drawable/battery_widget_disc" />
                 <ProgressBar
                     android:id="@+id/case_battery_progress_background"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
                     android:indeterminate="false"
                     android:max="100"
                     android:progress="100"
@@ -228,40 +205,123 @@
                 <ProgressBar
                     android:id="@+id/case_battery_progress"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
                     android:indeterminate="false"
                     android:max="100"
+                    android:progress="50"
                     android:progressDrawable="@drawable/circular_progress_bar" />
                 <ImageView
-                    android:id="@+id/case_charging_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:importantForAccessibility="no"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="24dp"
                     android:layout_gravity="top|center_horizontal"
-                    android:src="@drawable/ic_power"
-                    android:visibility="gone"
-                    android:tint="@color/white"
-                    tools:ignore="HardcodedText" />
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/airpods_pro_case_notification"
-                    android:tint="@color/white"
-                    android:layout_gravity="center"
-                    tools:ignore="HardcodedText" />
+                    android:tint="@color/battery_widget_glyph" />
+                <!-- Charging badge, centred on the ring stroke (4dp + 4.7dp inset + 3dp half stroke). -->
+                <ImageView
+                    android:id="@+id/case_charging_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginTop="1dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:background="@drawable/battery_widget_badge"
+                    android:padding="5dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_power"
+                    android:tint="@color/battery_widget_on_ring"
+                    android:visibility="gone" />
             </FrameLayout>
             <TextView
                 android:id="@+id/case_battery_widget"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="24sp"
-                android:textColor="@color/white"
-                android:gravity="center"
+                android:textSize="18sp"
+                android:textColor="@color/battery_widget_text"
                 android:fontFamily="@font/inter"
-                android:textFontWeight="300"
+                android:textFontWeight="400"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:importantForAccessibility="no"
                 android:text="Case"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/right_battery_widget_container"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <!-- Fits a one-row cell: a 64dp ring box, 4dp above it for the charging badge. -->
+            <FrameLayout
+                android:layout_width="64dp"
+                android:layout_height="68dp"
+                android:layout_gravity="center">
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginTop="18dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/battery_widget_disc" />
+                <ProgressBar
+                    android:id="@+id/right_battery_progress_background"
+                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
+                    android:indeterminate="false"
+                    android:max="100"
+                    android:progress="100"
+                    android:progressDrawable="@drawable/progress_bar_background" />
+                <ProgressBar
+                    android:id="@+id/right_battery_progress"
+                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="4dp"
+                    android:indeterminate="false"
+                    android:max="100"
+                    android:progress="50"
+                    android:progressDrawable="@drawable/circular_progress_bar" />
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="24dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/airpods_pro_right_notification"
+                    android:tint="@color/battery_widget_glyph" />
+                <!-- Charging badge, centred on the ring stroke (4dp + 4.7dp inset + 3dp half stroke). -->
+                <ImageView
+                    android:id="@+id/right_charging_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginTop="1dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:background="@drawable/battery_widget_badge"
+                    android:padding="5dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_power"
+                    android:tint="@color/battery_widget_on_ring"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/right_battery_widget"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="18sp"
+                android:textColor="@color/battery_widget_text"
+                android:fontFamily="@font/inter"
+                android:textFontWeight="400"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:text="Right"
                 tools:ignore="HardcodedText" />
         </LinearLayout>
     </LinearLayout>

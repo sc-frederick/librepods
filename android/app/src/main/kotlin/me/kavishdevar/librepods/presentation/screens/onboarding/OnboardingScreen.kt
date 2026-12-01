@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -23,67 +25,83 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
+import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.utils.XposedState
 import me.kavishdevar.librepods.utils.bypassDeviceCheck
 import me.kavishdevar.librepods.utils.isSupported
+
+private enum class OnboardingPage {
+    Welcome,
+    PrivacyPolicy,
+    NotSupported,
+    Permissions,
+}
+
+private val SupportedPages = listOf(
+    OnboardingPage.Welcome,
+    OnboardingPage.PrivacyPolicy,
+    OnboardingPage.Permissions,
+)
+
+private val UnsupportedPages = listOf(
+    OnboardingPage.Welcome,
+    OnboardingPage.PrivacyPolicy,
+    OnboardingPage.NotSupported,
+    OnboardingPage.Permissions,
+)
+
+private val PageShape = RoundedCornerShape(52.dp)
 
 @Composable
 fun OnboardingScreen(
     onOnboardingComplete: () -> Unit,
 ) {
-    val sharedPreferences = LocalContext.current.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    val isSupported = isSupported(sharedPreferences) || XposedState.bluetoothScopeEnabled
+    val context = LocalContext.current
+    val xposedEnabled = XposedState.bluetoothScopeEnabled
+    val isSupported = remember(context, xposedEnabled) {
+        isSupported(context) || xposedEnabled
+    }
+    val pages = if (isSupported) SupportedPages else UnsupportedPages
 
-    val state = rememberCarouselState(
-        initialItem = 0,
-        itemCount = { 4 }
-    )
-
-    val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    val titles = listOf(
-        null,
-        stringResource(R.string.privacy_policy),
-        stringResource(R.string.not_supported),
-        stringResource(R.string.permissions),
+    val pagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { pages.size }
     )
 
     val animationScope = rememberCoroutineScope()
 
-    BackHandler(enabled = state.canScrollBackward) {
+    BackHandler(enabled = pagerState.currentPage > 0) {
         animationScope.launch {
-            val targetItem = if (isSupported && state.currentItem == 3) 1 else state.currentItem - 1
-            state.animateScrollToItem(targetItem)
+            pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
         }
     }
 
-    LibrePodsTheme(
-        design = Design(
-            system = DesignSystem.Material
-        )
-    ) {
+    val currentDesign = LocalDesign.current
+    val content: @Composable () -> Unit = {
+        val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -92,121 +110,136 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(topPadding))
-            HorizontalUncontainedCarousel(
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(12.dp),
-                state = state,
-                itemWidth = LocalWindowInfo.current.containerDpSize.width - 24.dp,
+                beyondViewportPageCount = 0,
                 userScrollEnabled = false,
-            ) { index ->
-                val shape = rememberMaskShape(RoundedCornerShape(52.dp))
-                Surface(
-                    shape = shape,
+                key = { pages[it] },
+            ) { pageIndex ->
+                val page = pages[pageIndex]
+                val titleRes = when (page) {
+                    OnboardingPage.Welcome -> null
+                    OnboardingPage.PrivacyPolicy -> R.string.privacy_policy
+                    OnboardingPage.NotSupported -> R.string.not_supported
+                    OnboardingPage.Permissions -> R.string.permissions
+                }
+
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(52.dp)),
-                    color = MaterialTheme.colorScheme.surfaceContainer
+                        .clip(PageShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        titles[index]?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.displayMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        when (index) {
-                            0 -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize(),
-                                    contentAlignment = Alignment.Center
+                    titleRes?.let {
+                        Text(
+                            text = stringResource(it),
+                            modifier = Modifier.padding(top = 24.dp),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    when (page) {
+                        OnboardingPage.Welcome -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Column(
+                                    // One family, two sizes: a quiet lead-in and the name. No
+                                    // stretched or slanted display face, and no second accent colour.
+                                    Text(
+                                        text = stringResource(R.string.welcome_to_appname),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.app_name),
+                                        style = MaterialTheme.typography.displayMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-1).sp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = stringResource(R.string.app_description),
+                                        modifier = Modifier.padding(horizontal = 32.dp),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(64.dp))
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            animationScope.launch {
+                                                pagerState.animateScrollToPage(1)
+                                            }
+                                        },
                                         modifier = Modifier
-                                            .fillMaxWidth(),
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                            .minimumInteractiveComponentSize()
+                                            .size(
+                                                IconButtonDefaults.largeContainerSize(
+                                                    IconButtonDefaults.IconButtonWidthOption.Wide
+                                                )
+                                            ),
+                                        shape = IconButtonDefaults.largeRoundShape
                                     ) {
-                                        Text(
-                                            text = stringResource(R.string.welcome_to_appname),
-                                            style = MaterialTheme.typography.displayLarge,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            textAlign = TextAlign.Center,
+                                        Icon(
+                                            Icons.AutoMirrored.Default.ArrowForward,
+                                            contentDescription = "forward",
+                                            modifier = Modifier.size(IconButtonDefaults.largeIconSize),
                                         )
-                                        Text(
-                                            text = stringResource(R.string.app_name),
-                                            style = MaterialTheme.typography.displayLargeEmphasized,
-                                            color = MaterialTheme.colorScheme.tertiary,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            text = stringResource(R.string.app_description),
-                                            style = MaterialTheme.typography.bodyMediumEmphasized,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            textAlign = TextAlign.Center
-                                        )
-                                        Spacer(modifier = Modifier.height(64.dp))
-                                        FilledTonalIconButton(
-                                            onClick = {
-                                                animationScope.launch {
-                                                    state.animateScrollToItem(1)
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .size(
-                                                    IconButtonDefaults.largeContainerSize(
-                                                        IconButtonDefaults.IconButtonWidthOption.Wide
-                                                    )
-                                                ),
-                                            shape = IconButtonDefaults.largeRoundShape
-                                        ) {
-                                            Icon(
-                                                Icons.AutoMirrored.Default.ArrowForward,
-                                                contentDescription = "forward",
-                                                modifier = Modifier.size(IconButtonDefaults.largeIconSize),
-                                            )
-                                        }
                                     }
                                 }
                             }
-                            1 -> {
-                                PrivacyPolicyPage(
-                                    onForward = {
-                                        animationScope.launch {
-                                            if (isSupported) state.animateScrollToItem(3) else state.animateScrollToItem(2)
+                        }
+
+                        OnboardingPage.PrivacyPolicy -> {
+                            PrivacyPolicyPage(
+                                onForward = {
+                                    animationScope.launch {
+                                        pagerState.animateScrollToPage(pageIndex + 1)
+                                    }
+                                }
+                            )
+                        }
+
+                        OnboardingPage.NotSupported -> {
+                            NotSupportedPage(
+                                bypassCompatibilityCheck = {
+                                    bypassDeviceCheck(
+                                        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                                    )
+                                    animationScope.launch {
+                                        pagerState.animateScrollToPage(pageIndex + 1)
+                                    }
+                                }
+                            )
+                        }
+
+                        OnboardingPage.Permissions -> {
+                            PermissionsPage(
+                                onBackward = {
+                                    animationScope.launch {
+                                        if (pageIndex > 0) {
+                                            pagerState.animateScrollToPage(pageIndex - 1)
                                         }
                                     }
-                                )
-                            }
-                            2 -> {
-                                NotSupportedPage(
-                                    bypassCompatibilityCheck = {
-                                        bypassDeviceCheck(sharedPreferences)
-                                        animationScope.launch {
-                                            state.animateScrollToItem(3)
-                                        }
-                                    }
-                                )
-                            }
-                            3 -> {
-                                PermissionsPage(
-                                    onBackward = {
-                                        animationScope.launch {
-                                            if (state.canScrollBackward) state.animateScrollToItem(if (isSupported) 1 else 2)
-                                        }
-                                    },
-                                    onForward = onOnboardingComplete
-                                )
-                            }
+                                },
+                                onForward = onOnboardingComplete
+                            )
                         }
                     }
                 }
@@ -214,10 +247,24 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
+
+    if (currentDesign.system == DesignSystem.Material && currentDesign.colorStyle == ColorStyle.Default) {
+        content()
+    } else {
+        LibrePodsTheme(
+            design = Design(
+                system = DesignSystem.Material
+            )
+        ) {
+            content()
+        }
+    }
 }
 
 @Preview
 @Composable
-fun OnboardingScreenPreview(){
-    OnboardingScreen {}
+fun OnboardingScreenPreview() {
+    LibrePodsTheme(design = Design(system = DesignSystem.Material)) {
+        OnboardingScreen {}
+    }
 }

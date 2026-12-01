@@ -166,7 +166,8 @@ fun Main() {
     val context = LocalContext.current
     val librepodsService = remember { mutableStateOf<LibrePodsService?>(null) }
 
-    val appDataRepository: AppDataRepository = (LocalContext.current.applicationContext as LibrePodsApplication).appDataRepository
+    val application = context.applicationContext as LibrePodsApplication
+    val appDataRepository: AppDataRepository = application.appDataRepository
     val appState by appDataRepository.state.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -200,7 +201,7 @@ fun Main() {
     val releaseNotesShown = lastVersionShown == currentVersion
 
     val devicesState = remember(librepodsService.value) {
-        librepodsService.value?.devices ?: MutableStateFlow(emptyMap())
+        librepodsService.value?.devices ?: application.devices
     }.collectAsState()
 
     DisposableEffect(onboardingComplete) {
