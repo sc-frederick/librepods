@@ -82,16 +82,22 @@ class ProximityCardWindow(
             return
         }
 
+        val oldWindowManager = this.windowManager
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
 
-        updateWindowParams()
-
-        composeView?.let { view ->
-            if (view.parent != null) {
-                windowManager.removeView(view)
+        val existingView = composeView
+        if (existingView != null && existingView.parent != null) {
+            try {
+                oldWindowManager.removeView(existingView)
+            } catch (e: Exception) {
+                Log.e("ProximityCardWindow", "Error removing previous overlay view: $e")
             }
+        }
+
+        if (existingView == null && cardState == ProximityCardState.CLOSED) {
+            return
         }
 
         setupComposeView()

@@ -112,21 +112,27 @@ class IslandWindow(
             return
         }
 
+        val oldWindowManager = this.windowManager
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
 
-        updateWindowParams(islandState)
-
-        composeView?.let { view ->
-            if (view.parent != null) {
-                windowManager.removeView(view)
+        val existingView = composeView
+        if (existingView != null && existingView.parent != null) {
+            try {
+                oldWindowManager.removeView(existingView)
+            } catch (e: Exception) {
+                Log.e("IslandWindow", "Error removing previous overlay view: $e")
             }
+        }
+
+        if (existingView == null && islandState == IslandState.CLOSE) {
+            return
         }
 
         setupComposeView()
 
-        if (composeView?.parent == null) {
+        if (islandState != IslandState.CLOSE && composeView?.parent == null) {
             val params = createLayoutParams(islandState)
             try {
                 lifecycleOwner?.start()

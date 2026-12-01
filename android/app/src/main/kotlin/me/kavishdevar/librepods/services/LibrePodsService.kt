@@ -647,7 +647,9 @@ class LibrePodsService: Service() {
         serviceCoroutineScope.launch {
             var previousConnectionState = ConnectionState.DISCONNECTED
             device.connectionState.collect { state ->
-                if (proximityCardWindow.isVisible) proximityCardWindow.updateConnectionState(state == ConnectionState.CONNECTED)
+                if ((application as LibrePodsApplication).isProximityCardVisible) {
+                    proximityCardWindow.updateConnectionState(state == ConnectionState.CONNECTED)
+                }
 
                 if (previousConnectionState == ConnectionState.DISCONNECTED && state == ConnectionState.AVAILABLE) {
                     when (device) {
@@ -684,7 +686,6 @@ class LibrePodsService: Service() {
                     bleManager.updateScanMode(settings.bleScanMode)
                 }
 
-                islandWindow.updateSettings(settings)
                 oldAppSettings = settings
             }
         }
@@ -740,7 +741,9 @@ class LibrePodsService: Service() {
                                         },
                                         airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                     )
-                                } else proximityCardWindow.close()
+                                } else if ((application as LibrePodsApplication).isProximityCardVisible) {
+                                    proximityCardWindow.close()
+                                }
                             } else {
                                 proximityCardWindow.show(
                                     name = device.metadata.value.name,
@@ -752,7 +755,9 @@ class LibrePodsService: Service() {
                                     airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                 )
                             }
-                        } else proximityCardWindow.close()
+                        } else if ((application as LibrePodsApplication).isProximityCardVisible) {
+                            proximityCardWindow.close()
+                        }
                     }
                     state.capabilities != previousState.capabilities -> {
                         Log.i(
@@ -776,7 +781,7 @@ class LibrePodsService: Service() {
                         Log.d(TAG, "updating widgets")
                         updateWidgets()
 
-                        if (islandWindow.isVisible) {
+                        if ((application as LibrePodsApplication).isIslandWindowVisible) {
                             Log.d(TAG, "updating island window")
                             val leftBattery = state.battery.find { it.component == BatteryComponent.LEFT }
                             val rightBattery = state.battery.find { it.component == BatteryComponent.RIGHT }
@@ -794,7 +799,9 @@ class LibrePodsService: Service() {
                             islandWindow.updateBattery(displayBatteryLevel)
                         }
 
-                        if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
+                        if ((application as LibrePodsApplication).isProximityCardVisible) {
+                            proximityCardWindow.updateBatteries(state.battery)
+                        }
 
                         updateDeviceNotification(device = device)
 
@@ -1388,7 +1395,9 @@ class LibrePodsService: Service() {
             Log.i(TAG, "User put in at least one component, showing island.")
         }
 
-        if (new == EarPresence.NONE && appDataRepository.settings.value.islandSettings.keepCompactVisible) {
+        if (new == EarPresence.NONE && appDataRepository.settings.value.islandSettings.keepCompactVisible &&
+            (application as LibrePodsApplication).isIslandWindowVisible
+        ) {
             islandWindow.close()
         }
 
