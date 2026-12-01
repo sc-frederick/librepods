@@ -65,6 +65,12 @@ object DemoDevice {
         (BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "benchmark") &&
             sharedPreferences.getBoolean(PREF_KEY, false)
 
+    /** Boolean preference: also open the proximity card for the demo AirPods at start. */
+    const val POPUP_KEY = "debug_demo_popup"
+
+    fun showsPopup(sharedPreferences: SharedPreferences): Boolean =
+        isEnabled(sharedPreferences) && sharedPreferences.getBoolean(POPUP_KEY, false)
+
     fun create(context: Context, adapter: BluetoothAdapter): AppleDevice {
         val scenario = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(SCENARIO_KEY, null)
         val device = AppleDevice(

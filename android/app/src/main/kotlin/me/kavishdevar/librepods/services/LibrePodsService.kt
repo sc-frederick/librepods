@@ -475,6 +475,14 @@ class LibrePodsService: Service() {
         if (DemoDevice.isEnabled(getSharedPreferences("settings", MODE_PRIVATE))) {
             val demo = DemoDevice.create(this, bluetoothAdapter)
             _devices.update { it + (demo.macAddress to demo) }
+            if (DemoDevice.showsPopup(getSharedPreferences("settings", MODE_PRIVATE))) {
+                proximityCardWindow.show(
+                    name = demo.metadata.value.name,
+                    batteries = demo.state.value.battery,
+                    model = demo.metadata.value.model,
+                    airPodsConnected = true
+                )
+            }
         }
     }
 
@@ -734,7 +742,7 @@ class LibrePodsService: Service() {
                                     proximityCardWindow.show(
                                         name = device.metadata.value.name,
                                         batteries = state.battery,
-                                        spec = AirPodsSpecs.getSpec(device.metadata.value.model),
+                                        model = device.metadata.value.model,
                                         onConnect = {
                                             connectInBackground(device)
                                         },
@@ -745,7 +753,7 @@ class LibrePodsService: Service() {
                                 proximityCardWindow.show(
                                     name = device.metadata.value.name,
                                     batteries = state.battery,
-                                    spec = AirPodsSpecs.getSpec(device.metadata.value.model),
+                                    model = device.metadata.value.model,
                                     onConnect = {
                                         connectInBackground(device)
                                     },
