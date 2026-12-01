@@ -93,6 +93,8 @@ class ProximityCardWindow(
                 windowManager.removeView(view)
             }
         }
+        // The old view's composition is only disposed when its lifecycle is destroyed.
+        lifecycleOwner?.stop()
 
         setupComposeView()
 
@@ -315,6 +317,8 @@ private class ProxCardLifecycleOwner: LifecycleOwner, ViewModelStoreOwner, Saved
     }
 
     fun stop() {
+        // Never started (the view was never shown) or already stopped.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
