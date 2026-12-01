@@ -205,12 +205,13 @@ class BLEManager(
             if (!wanted) return
             val profile = desiredProfile()
             if (profile == running) return
+            val previousTimeout = timeoutDuration
             stopScan()
-            startScan(profile)
+            startScan(profile, previousTimeout)
         }
     }
 
-    private fun startScan(profile: ScanProfile) {
+    private fun startScan(profile: ScanProfile, previousTimeout: Duration) {
         val bleScanner = bluetoothAdapter?.bluetoothLeScanner
         if (bleScanner == null) {
             Log.w(TAG, "error starting BLE scanner: not available")
@@ -255,7 +256,7 @@ class BLEManager(
         // The new scan may hold its first results for a whole batch; don't time devices out
         // against the old cadence meanwhile.
         val now = System.currentTimeMillis()
-        lastSeenMap.replaceAll { _, lastSeen -> if (lastSeen > 0) now else lastSeen }
+        lastSeenMap.replaceAll { _, lastSeen -> lastSeenAfterRestart(lastSeen, now, previousTimeout) }
 
         if (profile.flush) {
             flushJob = scope.launch {
@@ -630,3 +631,12 @@ class BLEManager(
             }
     }
 }
+
+/**
+ * A device's lastSeen once the scan restarts. One still fresh under the old scan's timeout gets
+ * a full timeout under the new scan, whose first batch may take a while. One that had already
+ * timed out keeps its old time: refreshing it would make AirPods that are gone look nearby, and
+ * getCandidateDevicesForProxConnect() would offer them for a takeover.
+ */
+internal fun lastSeenAfterRestart(lastSeen: Long, now: Long, previousTimeout: Duration): Long =
+    if (lastSeen > 0 && now - lastSeen <= previousTimeout.inWholeMilliseconds) now else lastSeen
