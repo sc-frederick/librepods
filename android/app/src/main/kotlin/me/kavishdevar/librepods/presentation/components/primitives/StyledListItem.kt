@@ -982,11 +982,15 @@ private fun StyledListItemContent(
             Column {
                 SegmentedListItem(
                     modifier = modifier.heightIn(min = 64.dp),
+                    // One shape in every state. A row that turns into a pill when selected or pressed
+                    // reads as a different kind of control next to its squarer neighbours.
                     shapes = ListItemDefaults.shapes().copy(
                         shape = defaultShape,
-                        pressedShape = RoundedCornerShape(24.dp),
-                        selectedShape = RoundedCornerShape(24.dp),
-                        hoveredShape = RoundedCornerShape(24.dp),
+                        pressedShape = defaultShape,
+                        selectedShape = defaultShape,
+                        hoveredShape = defaultShape,
+                        focusedShape = defaultShape,
+                        draggedShape = defaultShape,
                     ),
                     onClick = onClick ?: {},
                     leadingContent = leadingContent,
