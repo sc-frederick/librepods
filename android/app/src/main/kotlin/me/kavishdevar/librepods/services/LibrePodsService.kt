@@ -11,7 +11,6 @@ import android.appwidget.AppWidgetManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -140,8 +139,9 @@ class LibrePodsService: Service() {
             context = this,
             scope = serviceCoroutineScope,
 
-            scanMode = ScanSettings.SCAN_MODE_BALANCED,
-            reportDelay = 500L,
+            // The saved settings: observeAppSettings() only passes on later changes.
+            scanMode = appDataRepository.settings.value.bleScanMode,
+            reportDelay = appDataRepository.settings.value.bleReportDelay,
 
             getDevices = { devices.value },
 
