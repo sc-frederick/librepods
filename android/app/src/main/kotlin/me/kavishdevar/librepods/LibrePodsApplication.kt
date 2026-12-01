@@ -50,27 +50,11 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         }
     }
 
-    private val islandWindowDelegate = lazy {
-        IslandWindow(
-            LibrePodsAccessibilityService.instance.value ?: applicationContext,
-            appDataRepository.settings.value,
-        )
-    }
-    val islandWindow: IslandWindow by islandWindowDelegate
+    lateinit var islandWindow: IslandWindow
+        private set
 
-    val isIslandWindowVisible: Boolean
-        get() = islandWindowDelegate.isInitialized() && islandWindow.isVisible
-
-    private val proximityCardWindowDelegate = lazy {
-        ProximityCardWindow(
-            LibrePodsAccessibilityService.instance.value ?: applicationContext,
-            appDataRepository.settings.value,
-        )
-    }
-    val proximityCardWindow: ProximityCardWindow by proximityCardWindowDelegate
-
-    val isProximityCardVisible: Boolean
-        get() = proximityCardWindowDelegate.isInitialized() && proximityCardWindow.isVisible
+    lateinit var proximityCardWindow: ProximityCardWindow
+        private set
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -97,26 +81,21 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
             appDataRepository.awaitInitialized()
         }
 
+        islandWindow = IslandWindow(applicationContext, appDataRepository.settings.value)
+        proximityCardWindow = ProximityCardWindow(applicationContext, appDataRepository.settings.value)
+
         scope.launch {
             LibrePodsAccessibilityService.instance.collect {
                 Log.d("LibrePodsApplication", "LibrePodsAccessibilityService instance: $it")
-                if (islandWindowDelegate.isInitialized()) {
-                    islandWindow.updateContext(it ?: applicationContext)
-                }
-                if (proximityCardWindowDelegate.isInitialized()) {
-                    proximityCardWindow.updateContext(it ?: applicationContext)
-                }
+                islandWindow.updateContext(it?: applicationContext)
+                proximityCardWindow.updateContext(it?: applicationContext)
             }
         }
 
         scope.launch {
             appDataRepository.settings.collect {
-                if (islandWindowDelegate.isInitialized()) {
-                    islandWindow.updateSettings(it)
-                }
-                if (proximityCardWindowDelegate.isInitialized()) {
-                    proximityCardWindow.updateSettings(it)
-                }
+                islandWindow.updateSettings(it)
+                proximityCardWindow.updateSettings(it)
             }
         }
 
